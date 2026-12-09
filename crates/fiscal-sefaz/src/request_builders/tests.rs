@@ -240,6 +240,65 @@ fn tax_id_xml_tag_detects_cpf_and_cnpj() {
     );
 }
 
+#[test]
+fn tax_id_xml_tag_drops_the_mask() {
+    assert_eq!(tax_id_xml_tag("123.456.789-01"), "<CPF>12345678901</CPF>");
+    assert_eq!(
+        tax_id_xml_tag("12.345.678/0001-95"),
+        "<CNPJ>12345678000195</CNPJ>"
+    );
+}
+
+#[test]
+fn tax_id_xml_tag_keeps_the_letters_of_an_alphanumeric_cnpj() {
+    // NT 2025.001: [0-9A-Z]{12}[0-9]{2}. Filtering only the digits left
+    // "1234501000135", or a <CPF> when 11 digits remained.
+    assert_eq!(
+        tax_id_xml_tag("12ABC34501DE35"),
+        "<CNPJ>12ABC34501DE35</CNPJ>"
+    );
+    assert_eq!(
+        tax_id_xml_tag("12.abc.345/01de-35"),
+        "<CNPJ>12ABC34501DE35</CNPJ>"
+    );
+    // Three letters leave 11 digits: it is still a CNPJ, never a CPF.
+    assert_eq!(
+        tax_id_xml_tag("ABC45678000195"),
+        "<CNPJ>ABC45678000195</CNPJ>"
+    );
+    // An 11-character document with a letter is not a CPF either.
+    assert_eq!(tax_id_xml_tag("1234567890A"), "<CNPJ>1234567890A</CNPJ>");
+}
+
+#[test]
+fn inutilizacao_keeps_the_alphanumeric_cnpj_in_the_tag_and_in_the_id() {
+    let xml = build_inutilizacao_request(
+        26,
+        "12ABC34501DE35",
+        "55",
+        1,
+        1,
+        10,
+        "Teste de inutilizacao de numeracao",
+        SefazEnvironment::Homologation,
+        "SP",
+    );
+    assert!(xml.contains("<CNPJ>12ABC34501DE35</CNPJ>"), "{xml}");
+    assert!(xml.contains("Id=\"ID352612ABC34501DE3555001"), "{xml}");
+}
+
+#[test]
+fn csc_request_raiz_keeps_the_letters_of_an_alphanumeric_cnpj() {
+    let xml = build_csc_request(
+        SefazEnvironment::Homologation,
+        1,
+        "12ABC34501DE35",
+        None,
+        None,
+    );
+    assert!(xml.contains("<raizCNPJ>12ABC345</raizCNPJ>"), "{xml}");
+}
+
 // ── Event ID format ─────────────────────────────────────────────
 
 #[test]

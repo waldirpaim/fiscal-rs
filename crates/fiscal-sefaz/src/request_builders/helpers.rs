@@ -3,15 +3,36 @@ use fiscal_core::types::SefazEnvironment;
 
 use super::event_core::{build_event_id, event_description};
 
-/// Generate a CNPJ XML tag from a tax ID string.
+/// Normalize a CPF/CNPJ string for the XML: drop the mask and keep the
+/// ASCII letters and digits, with the letters in upper case.
 ///
-/// If the tax ID is 11 digits it is treated as CPF; otherwise CNPJ.
+/// The letters are kept because the CNPJ is alphanumeric since NT 2025.001
+/// (`[0-9A-Z]{12}[0-9]{2}`): filtering only the digits would mutilate it.
+pub(super) fn normalize_tax_id(tax_id: &str) -> String {
+    tax_id
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+
+/// Whether a normalized tax ID is a CPF: exactly 11 characters, all digits.
+///
+/// An alphanumeric document is never a CPF, whatever its length.
+pub(super) fn is_cpf(normalized: &str) -> bool {
+    normalized.len() == 11 && normalized.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Generate a `<CPF>` or `<CNPJ>` XML tag from a tax ID string.
+///
+/// If the tax ID has 11 digits and no letters it is treated as CPF;
+/// otherwise CNPJ, numeric or alphanumeric.
 pub(super) fn tax_id_xml_tag(tax_id: &str) -> String {
-    let digits: String = tax_id.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() == 11 {
-        format!("<CPF>{digits}</CPF>")
+    let id = normalize_tax_id(tax_id);
+    if is_cpf(&id) {
+        format!("<CPF>{id}</CPF>")
     } else {
-        format!("<CNPJ>{digits}</CNPJ>")
+        format!("<CNPJ>{id}</CNPJ>")
     }
 }
 
