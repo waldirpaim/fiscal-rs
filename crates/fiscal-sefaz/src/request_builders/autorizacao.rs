@@ -3,7 +3,9 @@ use fiscal_core::state_codes::get_state_code;
 use fiscal_core::types::SefazEnvironment;
 use fiscal_core::xml_utils::escape_xml;
 
-use super::helpers::{strip_xml_declaration, tax_id_xml_tag, validate_access_key};
+use super::helpers::{
+    is_cpf, normalize_tax_id, strip_xml_declaration, tax_id_xml_tag, validate_access_key,
+};
 
 /// Build a SEFAZ authorization request XML (`<enviNFe>`).
 ///
@@ -201,7 +203,8 @@ pub fn build_inutilizacao_request(
 ) -> String {
     let cuf = get_state_code(uf).expect("Invalid state code");
     let tp_amb = environment.as_str();
-    let digits: String = tax_id.chars().filter(|c| c.is_ascii_digit()).collect();
+    // Letters are kept: the CNPJ may be alphanumeric (NT 2025.001).
+    let digits = normalize_tax_id(tax_id);
 
     // PHP: str_pad($cnpj, 14, '0', STR_PAD_LEFT) — always pad to 14 for the ID
     let padded_id_tax = format!("{digits:0>14}");
@@ -210,7 +213,7 @@ pub fn build_inutilizacao_request(
     );
 
     // PHP: if siglaUF == 'MT' && strlen($cnpj) == 11 => use <CPF>, else <CNPJ>
-    let tax_tag = if digits.len() == 11 {
+    let tax_tag = if is_cpf(&digits) {
         format!("<CPF>{digits}</CPF>")
     } else {
         format!("<CNPJ>{digits}</CNPJ>")
@@ -329,8 +332,9 @@ pub fn build_csc_request(
     csc_code: Option<&str>,
 ) -> String {
     let tp_amb = environment.as_str();
-    let digits: String = cnpj.chars().filter(|c| c.is_ascii_digit()).collect();
-    // raizCNPJ = first 8 digits of the CNPJ
+    // Letters are kept: the CNPJ may be alphanumeric (NT 2025.001).
+    let digits = normalize_tax_id(cnpj);
+    // raizCNPJ = first 8 characters of the CNPJ
     let raiz_cnpj = if digits.len() >= 8 {
         &digits[..8]
     } else {
