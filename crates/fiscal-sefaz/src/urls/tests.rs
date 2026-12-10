@@ -204,6 +204,54 @@ fn qr_url_specific_states_match_php() {
 }
 
 #[test]
+fn qr_url_follows_the_encat_table() {
+    // Entries the ENCAT table (nfce.encat.org/desenvolvedor/qrcode/) changed:
+    // RN moved to sefaz.rn.gov.br (the old host was valid until 2026-09-30),
+    // RJ homologation to consultadfe (www4 was valid until 2024-09-02), RR
+    // production gained the /nfce path and MA homologation moved off a host
+    // that no longer resolves.
+    let cases = [
+        (
+            "RN",
+            SefazEnvironment::Production,
+            "https://nfce.sefaz.rn.gov.br/consultarNFCe.aspx",
+        ),
+        (
+            "RN",
+            SefazEnvironment::Homologation,
+            "https://hom.nfce.sefaz.rn.gov.br/consultarNFCe.aspx",
+        ),
+        (
+            "RJ",
+            SefazEnvironment::Production,
+            "https://consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode",
+        ),
+        (
+            "RJ",
+            SefazEnvironment::Homologation,
+            "https://consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode",
+        ),
+        (
+            "RR",
+            SefazEnvironment::Production,
+            "https://www.sefaz.rr.gov.br/nfce/servlet/qrcode",
+        ),
+        (
+            "MA",
+            SefazEnvironment::Homologation,
+            "http://homologacao.sefaz.ma.gov.br/portal/consultarNFCe.jsp",
+        ),
+    ];
+    for (uf, environment, expected) in cases {
+        assert_eq!(
+            get_nfce_qr_url(uf, environment).unwrap(),
+            expected,
+            "{uf} {environment:?}"
+        );
+    }
+}
+
+#[test]
 fn csc_nfce_via_am_nfce_production() {
     // AM_NFCE has CscNFCe
     let url = get_sefaz_url_for_model("AM", SefazEnvironment::Production, "CscNFCe", 65).unwrap();
