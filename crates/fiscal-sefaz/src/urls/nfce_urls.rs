@@ -89,6 +89,14 @@ pub fn get_nfce_consult_url(
 /// This is **different** from the consultation URL (`urlChave`) returned by
 /// [`get_nfce_consult_url`].
 ///
+/// The official source is the ENCAT table at
+/// <https://nfce.encat.org/desenvolvedor/qrcode/>, checked on 2026-12-10.
+/// Where a state lists a dated replacement, the URL in force on that date is
+/// used. A few entries keep a URL that differs from the table because it is
+/// the one that still answers: AM homologation (the table's host returns 404),
+/// DF homologation and ES (both redirect to the same page as the table's
+/// URL) and MA production (same server as the table's host).
+///
 /// # Errors
 ///
 /// Returns [`FiscalError::InvalidStateCode`] if `uf` is not a valid Brazilian
@@ -115,9 +123,9 @@ pub fn get_nfce_qr_url(uf: &str, environment: SefazEnvironment) -> Result<String
             "PI" => "http://www.sefaz.pi.gov.br/nfce/qrcode",
             "PR" => "http://www.fazenda.pr.gov.br/nfce/qrcode",
             "RJ" => "https://consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode",
-            "RN" => "http://nfce.set.rn.gov.br/consultarNFCe.aspx",
+            "RN" => "https://nfce.sefaz.rn.gov.br/consultarNFCe.aspx",
             "RO" => "http://www.nfce.sefin.ro.gov.br/consultanfce/consulta.jsp",
-            "RR" => "https://www.sefaz.rr.gov.br/servlet/qrcode",
+            "RR" => "https://www.sefaz.rr.gov.br/nfce/servlet/qrcode",
             "RS" => "https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx",
             "SC" => "https://sat.sef.sc.gov.br/nfce/consulta",
             "SE" => "http://www.nfce.se.gov.br/nfce/qrcode",
@@ -135,7 +143,7 @@ pub fn get_nfce_qr_url(uf: &str, environment: SefazEnvironment) -> Result<String
             "DF" => "http://dec.fazenda.df.gov.br/ConsultarNFCe.aspx",
             "ES" => "http://homologacao.sefaz.es.gov.br/ConsultaNFCe/qrcode.aspx",
             "GO" => "https://nfewebhomolog.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe",
-            "MA" => "http://www.hom.nfce.sefaz.ma.gov.br/portal/consultarNFCe.jsp",
+            "MA" => "http://homologacao.sefaz.ma.gov.br/portal/consultarNFCe.jsp",
             "MG" => "https://portalsped.fazenda.mg.gov.br/portalnfce/sistema/qrcode.xhtml",
             "MS" => "http://www.dfe.ms.gov.br/nfce/qrcode",
             "MT" => "http://homologacao.sefaz.mt.gov.br/nfce/consultanfce",
@@ -146,8 +154,8 @@ pub fn get_nfce_qr_url(uf: &str, environment: SefazEnvironment) -> Result<String
             "PE" => "http://nfcehomolog.sefaz.pe.gov.br/nfce/consulta",
             "PI" => "http://www.sefaz.pi.gov.br/nfce/qrcode",
             "PR" => "http://www.fazenda.pr.gov.br/nfce/qrcode",
-            "RJ" => "http://www4.fazenda.rj.gov.br/consultaNFCe/QRCode",
-            "RN" => "http://hom.nfce.set.rn.gov.br/consultarNFCe.aspx",
+            "RJ" => "https://consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode",
+            "RN" => "https://hom.nfce.sefaz.rn.gov.br/consultarNFCe.aspx",
             "RO" => "http://www.nfce.sefin.ro.gov.br/consultanfce/consulta.jsp",
             "RR" => "http://200.174.88.103:8080/nfce/servlet/qrcode",
             "RS" => "https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx",
