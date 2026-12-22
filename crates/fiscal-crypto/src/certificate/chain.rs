@@ -2,9 +2,9 @@
 
 use der::{Decode, Encode};
 use fiscal_core::FiscalError;
-use rsa::{RsaPublicKey, pkcs1v15::Pkcs1v15Sign, pkcs8::DecodePublicKey};
-use sha1::{Digest, Sha1};
-use sha2::{Sha256, Sha384, Sha512};
+use rsa::{PublicKey, pkcs1v15::Pkcs1v15Sign, pkcs8::DecodePublicKey};
+use sha1_next::{Digest, Sha1};
+use sha2_next::{Sha256, Sha384, Sha512};
 use x509_cert::{
     Certificate,
     ext::pkix::{AuthorityKeyIdentifier, SubjectKeyIdentifier},
@@ -124,7 +124,7 @@ fn verifies_signature(
         .subject_public_key_info()
         .to_der()
         .map_err(|e| FiscalError::Certificate(format!("Invalid issuer public key: {e}")))?;
-    let Ok(key) = RsaPublicKey::from_public_key_der(&spki) else {
+    let Ok(key) = PublicKey::from_public_key_der(&spki) else {
         return Ok(None);
     };
     let Some(signature) = cert.signature().as_bytes() else {
