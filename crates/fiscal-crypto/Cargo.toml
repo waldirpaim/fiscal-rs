@@ -15,8 +15,9 @@ base64 = "0.22"
 der = { version = "0.8", features = ["derive", "oid", "alloc"] }
 x509-cert = { version = "0.3", features = ["pem"] }
 pkcs8 = { version = "0.11", features = ["pem", "alloc"] }
-# getrandom: OsRng for RSA blinding in the private-key operation (RUSTSEC-2023-0071).
-rsa = { version = "0.9", features = ["getrandom"] }
+# 0.10: aritmética em tempo constante (crypto-bigint), que corrige o RUSTSEC-2023-0071.
+# A assinatura continua com blinding, pelo SysRng do rand.
+rsa = { version = "0.10", features = ["pkcs1v15"] }
 pkcs12 = { version = "0.1", features = ["kdf"] }
 rc2 = "0.9"
 cbc = "0.2"
@@ -30,9 +31,9 @@ sha1 = { version = "0.10", features = ["oid"] }
 sha2 = { version = "0.10", features = ["oid"] }
 chrono = { version = "0.4", features = ["serde"] }
 
-# pkcs12 0.1 e rsa 0.9 ainda usam DER 0.7 e digest 0.10.
-# Mantém a compatibilidade sem adotar versões preliminares dessas bibliotecas.
+# O pkcs12 0.1 ainda usa DER 0.7 e digest 0.10; a 0.2 só existe como versão
+# preliminar, que não adotamos.
 der-legacy = { package = "der", version = "0.7" }
-# HMAC/PBKDF2 novos exigem digest 0.11; os hashes antigos atendem PKCS12/RSA.
-sha1-next = { package = "sha1", version = "0.11" }
-sha2-next = { package = "sha2", version = "0.11" }
+# HMAC, PBKDF2 e RSA exigem digest 0.11; os hashes antigos atendem só o PKCS12.
+sha1-next = { package = "sha1", version = "0.11", features = ["oid"] }
+sha2-next = { package = "sha2", version = "0.11", features = ["oid"] }

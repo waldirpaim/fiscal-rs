@@ -585,7 +585,7 @@ fn sign_xml_sha256_verify_roundtrip() {
     use rsa::pkcs8::DecodePrivateKey as _;
 
     // Parse private key and extract public key
-    let private_key = rsa::RsaPrivateKey::from_pkcs8_pem(&cert_data.private_key).unwrap();
+    let private_key = rsa::PrivateKey::from_pkcs8_pem(&cert_data.private_key).unwrap();
     let pubkey = private_key.to_public_key();
 
     // SHA-256 DigestInfo prefix
@@ -637,7 +637,7 @@ fn signature_value_sha1_fixed_vector() {
     // Verify the signature cryptographically using the cert's public key
     use rsa::pkcs1v15::Pkcs1v15Sign;
     use rsa::pkcs8::DecodePrivateKey as _;
-    let private_key = rsa::RsaPrivateKey::from_pkcs8_pem(&cert_data.private_key).unwrap();
+    let private_key = rsa::PrivateKey::from_pkcs8_pem(&cert_data.private_key).unwrap();
     let pubkey = private_key.to_public_key();
 
     // Get the canonical SignedInfo
@@ -893,14 +893,18 @@ fn rsa_blinding_keeps_the_pkcs1_signature() {
         1,
     );
     let digest = sha1::Sha1::digest(canonical.as_bytes());
-    let private_key = rsa::RsaPrivateKey::from_pkcs8_pem(&cert_data.private_key).unwrap();
+    let private_key = rsa::PrivateKey::from_pkcs8_pem(&cert_data.private_key).unwrap();
     // A operação sem blinding dá os mesmos bytes.
     let unblinded = private_key
-        .sign(Pkcs1v15Sign::new::<sha1::Sha1>(), &digest)
+        .sign(Pkcs1v15Sign::new::<sha1_next::Sha1>(), &digest)
         .unwrap();
     assert_eq!(value(&first), unblinded);
     private_key
         .to_public_key()
-        .verify(Pkcs1v15Sign::new::<sha1::Sha1>(), &digest, &value(&first))
+        .verify(
+            Pkcs1v15Sign::new::<sha1_next::Sha1>(),
+            &digest,
+            &value(&first),
+        )
         .expect("assinatura válida");
 }
