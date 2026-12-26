@@ -172,6 +172,24 @@ mod tests {
     }
 
     #[test]
+    fn authorization_with_alert_keeps_the_original_protocol_and_every_message() {
+        let key = "35260112345678000199650010000000011123456780";
+        let signed = format!(
+            r#"<NFe><infNFe versao="4.00" Id="NFe{key}"><ide><mod>65</mod></ide></infNFe><Signature><DigestValue>abc123</DigestValue></Signature></NFe>"#
+        );
+        let protocol = format!(
+            r#"<protNFe versao="4.00"><infProt><tpAmb>2</tpAmb><chNFe>{key}</chNFe><dhRecbto>2026-12-23T10:20:30-04:00</dhRecbto><nProt>151260000012345</nProt><digVal>abc123</digVal><cStat>120</cStat><xMotivo>Autorizado com alerta</xMotivo><cMsg>0123</cMsg><xMsg>A &amp; B</xMsg><xMsg>Sem código</xMsg><cMsg>0123</cMsg><xMsg>Outro</xMsg></infProt></protNFe>"#
+        );
+        let batch = format!("<retEnviNFe><cStat>104</cStat>{protocol}</retEnviNFe>");
+        let processed = attach_protocol(&signed, &batch).unwrap();
+        assert!(processed.contains(&protocol));
+        assert!(processed.contains(&signed));
+        assert!(attach_protocol(&signed, &batch.replace("abc123", "other")).is_err());
+        assert!(attach_protocol(&signed, &batch.replace(key, "other")).is_err());
+        assert!(attach_protocol(&signed, &batch.replace(">120<", ">225<")).is_err());
+    }
+
+    #[test]
     fn attach_protocol_rejected_status_in_exact_match() {
         let request = concat!(
             r#"<NFe><infNFe versao="4.00" Id="NFe35260112345678000199650010000000011123456780">"#,
