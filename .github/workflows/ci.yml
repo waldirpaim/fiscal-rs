@@ -2,9 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
-  pull_request:
-    branches: [master]
+    branches: [ci/pr-84-head-a00323e]
 
 env:
   CARGO_TERM_COLOR: always
