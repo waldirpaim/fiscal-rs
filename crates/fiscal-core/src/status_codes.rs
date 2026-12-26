@@ -19,6 +19,8 @@ pub mod sefaz_status {
     pub const SERVICE_RUNNING: &str = "107";
     /// 110 -- Usage denied (Uso Denegado)
     pub const DENIED: &str = "110";
+    /// 120 -- Authorized with alerts (NT 2026.002, PR11).
+    pub const AUTHORIZED_WITH_ALERT: &str = "120";
     /// 135 -- Event registered and linked to NF-e
     pub const EVENT_REGISTERED: &str = "135";
     /// 136 -- Event registered but not linked to NF-e
@@ -44,8 +46,9 @@ pub mod sefaz_status {
 /// These statuses indicate the NF-e was processed (authorized or denied)
 /// and the protocol can be attached to form `nfeProc`.
 pub const VALID_PROTOCOL_STATUSES: &[&str] = &[
-    "100", // Authorized
-    "150", // Authorized (late)
+    sefaz_status::AUTHORIZED,
+    sefaz_status::AUTHORIZED_WITH_ALERT,
+    sefaz_status::AUTHORIZED_LATE,
     "110", // Usage denied
     "205", // Denied in database
     "301", // Denied: issuer irregular
