@@ -8,6 +8,7 @@ mod event_core;
 mod eventos;
 mod helpers;
 mod rtc;
+mod rtc_ajustes;
 
 // ── Re-exports (public API) ─────────────────────────────────────────────────
 
@@ -48,6 +49,15 @@ pub use rtc::{
     build_rtc_manif_transf_cred_cbs, build_rtc_manif_transf_cred_ibs,
     build_rtc_roubo_perda_adquirente, build_rtc_roubo_perda_fornecedor,
     build_rtc_sol_aprop_cred_presumido,
+};
+pub use rtc_ajustes::{
+    RtcCreditoItem, RtcEnte, RtcEstornoCombItem, RtcEstornoGenericoItem, RtcEventHeader,
+    RtcIbsEntradaItem, RtcPagAntecipadoItem, RtcParticipacao, RtcTribRegularItem,
+    build_rtc_decl_ibs_entrada_incentivada, build_rtc_decl_tributo_nao_internalizado,
+    build_rtc_estorno_cred_presumido_evento, build_rtc_estorno_cred_presumido_nota,
+    build_rtc_estorno_credito_bens, build_rtc_estorno_credito_bens_automatico,
+    build_rtc_estorno_credito_comb, build_rtc_estorno_credito_generico,
+    build_rtc_info_pagto_antecipado, build_rtc_participacao_consorcio,
 };
 
 // ── Tests ───────────────────────────────────────────────────────────────────

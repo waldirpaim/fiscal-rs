@@ -57,6 +57,26 @@ pub mod event_types {
     pub const RTC_SOL_APROP_CRED_PRESUMIDO: u32 = 211110;
     /// Destinação consumo pessoal, code `211120`.
     pub const RTC_DESTINO_CONSUMO_PESSOAL: u32 = 211120;
+    /// Declaração de tributo de bem não internalizado em área incentivada, code `112124`.
+    pub const RTC_DECL_TRIBUTO_NAO_INTERNALIZADO: u32 = 112124;
+    /// Informação de Pagamento Antecipado, code `112160`.
+    pub const RTC_INFO_PAGTO_ANTECIPADO: u32 = 112160;
+    /// Solicitação de Estorno de Crédito presumido apropriado via nota, code `211114`.
+    pub const RTC_ESTORNO_CRED_PRESUMIDO_NOTA: u32 = 211114;
+    /// Solicitação de Estorno de Crédito presumido apropriado via evento, code `211118`.
+    pub const RTC_ESTORNO_CRED_PRESUMIDO_EVENTO: u32 = 211118;
+    /// Solicitação de Estorno de Apropriação de Crédito de Combustível, code `211144`.
+    pub const RTC_ESTORNO_CREDITO_COMB: u32 = 211144;
+    /// Solicitação de Estorno de Crédito para bens e serviços que dependem de atividade do adquirente (apropriado por solicitação), code `211154`.
+    pub const RTC_ESTORNO_CREDITO_BENS: u32 = 211154;
+    /// Solicitação de Estorno de Crédito para bens e serviços que dependem de atividade do adquirente (apropriado automaticamente), code `211158`.
+    pub const RTC_ESTORNO_CREDITO_BENS_AUTOMATICO: u32 = 211158;
+    /// Declaração de IBS incidente sobre entrada de bem em área incentivada, code `211170`.
+    pub const RTC_DECL_IBS_ENTRADA_INCENTIVADA: u32 = 211170;
+    /// Percentuais de participação na aquisição de consórcio, code `211180`.
+    pub const RTC_PARTICIPACAO_CONSORCIO: u32 = 211180;
+    /// Solicitação de Estorno de Crédito (Genérico), code `211190`.
+    pub const RTC_ESTORNO_CREDITO_GENERICO: u32 = 211190;
     /// Crédito de CBS em devolução de venda anterior a 2027, code `211122`.
     pub const RTC_APROPRIACAO_CRED_CBS_DEVOLUCAO: u32 = 211122;
     /// Perecimento/roubo transporte adquirente, code `211124`.
@@ -113,6 +133,20 @@ pub(super) fn event_description(event_type: u32) -> &'static str {
         211122 => {
             "Solicitação de Apropriação de Crédito de CBS relativo a bens recebidos em devolução de vendas anteriores a janeiro/2027"
         }
+        112124 => "Declaração de tributo de bem não internalizado em área incentivada",
+        112160 => "Informação de Pagamento Antecipado",
+        211114 => "Solicitação de Estorno de Crédito presumido apropriado via nota",
+        211118 => "Solicitação de Estorno de Crédito presumido apropriado via evento",
+        211144 => "Solicitação de Estorno de Apropriação de Crédito de Combustível",
+        211154 => {
+            "Solicitação de Estorno de Crédito para bens e serviços que dependem de atividade do adquirente (apropriado por solicitação)"
+        }
+        211158 => {
+            "Solicitação de Estorno de Crédito para bens e serviços que dependem de atividade do adquirente (apropriado automaticamente)"
+        }
+        211170 => "Declaração de IBS incidente sobre entrada de bem em área incentivada",
+        211180 => "Percentuais de participação na aquisição de consórcio",
+        211190 => "Solicitação de Estorno de Crédito (Genérico)",
         211124 => {
             "Perecimento, perda, roubo ou furto durante o transporte contratado pelo adquirente"
         }

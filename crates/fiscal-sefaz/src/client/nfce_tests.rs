@@ -460,3 +460,65 @@ async fn rtc_211122_refuses_an_authorizer_as_the_author_state() {
     let transport = client.test_transport.as_ref().unwrap();
     assert!(transport.request.lock().unwrap().is_none());
 }
+
+#[tokio::test]
+async fn rtc_stage_two_events_are_signed_and_sent_to_svrs() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    let header = request_builders::RtcEventHeader {
+        access_key: MT_KEY,
+        seq: 1,
+        environment: SefazEnvironment::Production,
+        tax_id: "11222333000181",
+        c_uf: "MT",
+        ver_aplic: "teste",
+    };
+    let response = client
+        .rtc_estorno_credito_bens_automatico(
+            &header,
+            &[request_builders::RtcCreditoItem {
+                item: 1,
+                v_ibs: 1.0,
+                v_cbs: 1.0,
+            }],
+        )
+        .await
+        .unwrap();
+    let (url, envelope) = captured_request(&client);
+    assert!(url.contains("nfe.svrs.rs.gov.br"), "{url}");
+    assert!(envelope.contains("<tpEvento>211158</tpEvento>"));
+    assert!(!response.signed_event_xml.is_empty());
+}
+
+#[tokio::test]
+async fn rtc_stage_two_events_refuse_empty_groups() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    let header = request_builders::RtcEventHeader {
+        access_key: MT_KEY,
+        seq: 1,
+        environment: SefazEnvironment::Homologation,
+        tax_id: "11222333000181",
+        c_uf: "MT",
+        ver_aplic: "teste",
+    };
+    let no_reference = [request_builders::RtcPagAntecipadoItem {
+        item: 1,
+        ref_nfe: Vec::new(),
+    }];
+    for result in [
+        client
+            .rtc_estorno_credito_bens_automatico(&header, &[])
+            .await,
+        client.rtc_participacao_consorcio(&header, &[]).await,
+        client
+            .rtc_info_pagto_antecipado(&header, &no_reference)
+            .await,
+    ] {
+        assert!(matches!(
+            result,
+            Err(FiscalError::MissingRequiredField { .. })
+        ));
+    }
+    // Nada foi enviado.
+    let transport = client.test_transport.as_ref().unwrap();
+    assert!(transport.request.lock().unwrap().is_none());
+}

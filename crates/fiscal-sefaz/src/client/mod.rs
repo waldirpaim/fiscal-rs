@@ -32,6 +32,7 @@ mod events;
 #[cfg(test)]
 mod nfce_tests;
 mod rtc;
+mod rtc_ajustes;
 #[cfg(test)]
 mod tls_tests;
 
