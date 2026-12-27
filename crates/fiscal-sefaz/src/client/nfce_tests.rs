@@ -364,3 +364,31 @@ async fn delivery_events_return_the_signed_xml() {
     assert!(envelope.contains(&response.signed_event_xml));
     assert_eq!(response.raw_response, CANCEL_RESPONSE);
 }
+
+#[tokio::test]
+async fn rtc_events_refuse_an_authorizer_as_the_author_state() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    for uf in ["SVRS", "AN", "XX"] {
+        for event in ["112130", "211122"] {
+            let result = client
+                .rtc_cancela_evento(
+                    uf,
+                    SefazEnvironment::Homologation,
+                    MT_KEY,
+                    1,
+                    "11222333000181",
+                    "teste",
+                    event,
+                    "151260000000001",
+                )
+                .await;
+            assert!(
+                matches!(result, Err(FiscalError::InvalidStateCode(_))),
+                "{uf} {event}"
+            );
+        }
+    }
+    // Nada foi enviado.
+    let transport = client.test_transport.as_ref().unwrap();
+    assert!(transport.request.lock().unwrap().is_none());
+}

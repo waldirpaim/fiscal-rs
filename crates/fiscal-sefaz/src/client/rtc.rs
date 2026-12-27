@@ -1,6 +1,7 @@
 //! RTC (Reforma Tributária do Consumo) event methods.
 
 use fiscal_core::FiscalError;
+use fiscal_core::state_codes::get_state_code;
 use fiscal_core::types::SefazEnvironment;
 
 use crate::request_builders::{self, RtcCredPresItem, RtcItem};
@@ -23,6 +24,7 @@ impl SefazClient {
         environment: SefazEnvironment,
         request_xml: &str,
     ) -> Result<CancellationResponse, FiscalError> {
+        ensure_author_state(uf)?;
         let signed_xml = self.sign_event(request_xml)?;
         let raw = self
             .send_svrs(SefazService::RecepcaoEvento, uf, environment, &signed_xml)
@@ -155,6 +157,7 @@ impl SefazClient {
         // O cancelamento do 211122 vai ao Ambiente Nacional, como o próprio
         // evento (NT 2026.011, regras P23-20 e P23-30).
         if tp_evento_aut == "211122" {
+            ensure_author_state(uf)?;
             let signed_xml = self.sign_event(&xml)?;
             let raw = self
                 .send_an(SefazService::RecepcaoEvento, environment, &signed_xml)
@@ -415,6 +418,16 @@ impl SefazClient {
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
+}
+
+/// `uf` of an RTC event is the author's state, written in `<cOrgaoAutor>`.
+/// `"SVRS"` and `"AN"` have codes (92 and 91) that the XSD does not accept
+/// there, so they are refused before anything is sent.
+fn ensure_author_state(uf: &str) -> Result<(), FiscalError> {
+    if matches!(uf, "SVRS" | "AN") {
+        return Err(FiscalError::InvalidStateCode(uf.to_string()));
+    }
+    get_state_code(uf).map(|_| ())
 }
 
 /// Parse the SEFAZ answer and keep the signed event and the raw response.
