@@ -434,3 +434,29 @@ async fn rtc_211122_goes_to_the_national_environment_and_211134_to_svrs() {
     assert!(envelope.contains("<cOrgao>92</cOrgao>"));
     assert!(envelope.contains("<tpEvento>211134</tpEvento>"));
 }
+
+#[tokio::test]
+async fn rtc_211122_refuses_an_authorizer_as_the_author_state() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    for uf in ["SVRS", "AN", "XX"] {
+        let result = client
+            .rtc_apropriacao_cred_cbs_devolucao(
+                uf,
+                SefazEnvironment::Homologation,
+                MT_KEY,
+                1,
+                "11222333000181",
+                2,
+                "teste",
+                &[],
+            )
+            .await;
+        assert!(
+            matches!(result, Err(FiscalError::InvalidStateCode(_))),
+            "{uf}"
+        );
+    }
+    // Nada foi enviado.
+    let transport = client.test_transport.as_ref().unwrap();
+    assert!(transport.request.lock().unwrap().is_none());
+}
