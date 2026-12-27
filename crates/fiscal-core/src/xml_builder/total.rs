@@ -1,6 +1,5 @@
 //! Build the `<total>` group of the NF-e XML.
 
-use crate::format_utils::decimal_str_to_cents;
 use crate::format_utils::format_cents;
 use crate::newtypes::Cents;
 use crate::tax_ibs_cbs::{self, IbsCbsTotData, IsTotData};
@@ -98,7 +97,11 @@ fn calculate_v_nf_v2(
 ///
 /// `v_nf_tot_override` allows the caller to supply a manual override for `vNFTot`, matching
 /// the PHP `tagTotal(vNFTot)` API.  When `None`, `vNFTot` is auto-calculated as
-/// `vNF + vIBS + vCBS + vIS` (only emitted when IBSCBSTot is present and the result > 0).
+/// `vNF + v_rtc` (only emitted when IBSCBSTot is present and the result > 0).
+///
+/// `v_rtc` is the IBS/CBS/IS share, in cents, that adds to the invoice total:
+/// the sum over the items with `indTot = 1` of what enters `vItem`. It depends
+/// on the emission year and is zero before 2027.
 #[allow(clippy::too_many_arguments)]
 pub fn build_total(
     total_products: i64,
@@ -111,6 +114,7 @@ pub fn build_total(
     schema_version: SchemaVersion,
     calculation_method: CalculationMethod,
     v_nf_tot_override: Option<Cents>,
+    v_rtc: i64,
 ) -> String {
     let fc2 = |c: i64| format_cents(c, 2);
 
@@ -239,49 +243,6 @@ pub fn build_total(
         total_children.push(build_issqn_tot(iqt));
     }
 
-    // ISTot, IBSCBSTot, and vNFTot — only emitted when schema is PL_010 or later
-    // (matching PHP: $this->schema > 9)
-    if schema_version.is_pl010() {
-        // ISTot — emitted when IS (Imposto Seletivo) is present
-        if let Some(ist) = is_tot {
-            total_children.push(tax_ibs_cbs::build_is_tot_xml(ist));
-        }
-
-        // IBSCBSTot — emitted when IBS/CBS is present
-        if let Some(ibst) = ibs_cbs_tot {
-            total_children.push(tax_ibs_cbs::build_ibs_cbs_tot_xml(ibst));
-
-            // vNFTot — emitted after IBSCBSTot (matching PHP addTagTotal position).
-            // When override is provided and non-zero, use it directly.
-            // Otherwise, auto-calculate as vNF + vIBS + vCBS + vIS.
-            let v_nf_tot_value = if let Some(ov) = v_nf_tot_override {
-                // Override provided — use it (PHP errors on zero, we skip emission)
-                ov.0
-            } else {
-                // Auto-calculate: vNFTot = vNF + vIBS + vCBS + vIS
-                let v_ibs = ibst
-                    .g_ibs_v_ibs
-                    .as_deref()
-                    .map(decimal_str_to_cents)
-                    .unwrap_or(0);
-                let v_cbs = ibst
-                    .g_cbs_v_cbs
-                    .as_deref()
-                    .map(decimal_str_to_cents)
-                    .unwrap_or(0);
-                let v_is = is_tot
-                    .map(|ist| decimal_str_to_cents(&ist.v_is))
-                    .unwrap_or(0);
-                v_nf + v_ibs + v_cbs + v_is
-            };
-
-            // Only emit when > 0 (matches PHP: empty check)
-            if v_nf_tot_value > 0 {
-                total_children.push(tag("vNFTot", &[], TagContent::Text(&fc2(v_nf_tot_value))));
-            }
-        }
-    }
-
     if let Some(rt) = ret_trib {
         let opt_tag = |name: &str, val: Option<crate::newtypes::Cents>| -> Option<String> {
             val.map(|v| tag(name, &[], TagContent::Text(&fc2(v.0))))
@@ -301,6 +262,35 @@ pub fn build_total(
 
         if !ret_children.is_empty() {
             total_children.push(tag("retTrib", &[], TagContent::Children(ret_children)));
+        }
+    }
+
+    // ISTot, IBSCBSTot, and vNFTot — only emitted when schema is PL_010 or later
+    // (matching PHP: $this->schema > 9)
+    if schema_version.is_pl010() {
+        // ISTot — emitted when IS (Imposto Seletivo) is present
+        if let Some(ist) = is_tot {
+            total_children.push(tax_ibs_cbs::build_is_tot_xml(ist));
+        }
+
+        // IBSCBSTot — emitted when IBS/CBS is present
+        if let Some(ibst) = ibs_cbs_tot {
+            total_children.push(tax_ibs_cbs::build_ibs_cbs_tot_xml(ibst));
+
+            // vNFTot — emitted after IBSCBSTot (XSD order).
+            // When override is provided and non-zero, use it directly.
+            // Otherwise it is vNF plus the RTC share that the items add to vItem
+            // (W60-10: vNFTot = sum of vItem), which is zero before 2027.
+            let v_nf_tot_value = match v_nf_tot_override {
+                // Override provided — use it (PHP errors on zero, we skip emission)
+                Some(ov) => ov.0,
+                None => v_nf + v_rtc,
+            };
+
+            // Only emit when > 0 (matches PHP: empty check)
+            if v_nf_tot_value > 0 {
+                total_children.push(tag("vNFTot", &[], TagContent::Text(&fc2(v_nf_tot_value))));
+            }
         }
     }
 
@@ -477,6 +467,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         // ISSQNtot should appear after ICMSTot
@@ -503,6 +494,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
         assert!(!xml.contains("<ISSQNtot>"));
     }
@@ -528,6 +520,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         // All monophasic fields must be present
@@ -562,6 +555,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         assert!(
@@ -608,6 +602,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         // q_bc_mono is 0, should be omitted
@@ -659,6 +654,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         // vNF = vProd - vDesc - vICMSDeson + ... = 1000.00 - 0 - 100.00 = 900.00
@@ -688,6 +684,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         // vNF = vProd = 1000.00 (desoneração NÃO deduzida)
@@ -715,6 +712,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         // vNF = vProd + vServ = 1000.00 + 500.00 = 1500.00
@@ -745,6 +743,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         assert!(
@@ -784,6 +783,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             None,
+            0,
         );
 
         assert!(
@@ -818,6 +818,7 @@ mod tests {
             SchemaVersion::PL010,
             default_method(),
             Some(Cents(150_000)), // override = 1500.00
+            0,
         );
 
         assert!(
@@ -840,7 +841,7 @@ mod tests {
 
         // vProd = 1000.00, vNF será 1000.00
         // vIBS = 50.00, vCBS = 30.00, vIS = 10.00
-        // vNFTot auto = 1000.00 + 50.00 + 30.00 + 10.00 = 1090.00
+        // vNFTot auto = vNF 1000.00 + parcela RTC 90.00 = 1090.00
         let mut ibs_cbs = IbsCbsTotData::new("1000.00");
         ibs_cbs.g_ibs_v_ibs = Some("50.00".to_string());
         ibs_cbs.g_cbs_v_cbs = Some("30.00".to_string());
@@ -857,7 +858,8 @@ mod tests {
             Some(&ibs_cbs),
             SchemaVersion::PL010,
             default_method(),
-            None, // sem override — auto-cálculo
+            None,  // sem override — auto-cálculo
+            9_000, // parcela RTC: 50.00 + 30.00 + 10.00
         );
 
         assert!(
@@ -882,6 +884,7 @@ mod tests {
             SchemaVersion::PL009,
             default_method(),
             Some(Cents(150_000)),
+            0,
         );
 
         assert!(
@@ -903,6 +906,7 @@ mod tests {
             SchemaVersion::PL010,
             default_method(),
             Some(Cents(150_000)),
+            0,
         );
 
         assert!(
@@ -927,6 +931,7 @@ mod tests {
             SchemaVersion::PL010,
             default_method(),
             Some(Cents(0)), // override = zero
+            0,
         );
 
         assert!(
@@ -941,7 +946,7 @@ mod tests {
 
         // vProd = 500.00, vNF será 500.00
         // vIBS = 25.00, vCBS = 15.00, sem IS
-        // vNFTot auto = 500.00 + 25.00 + 15.00 = 540.00
+        // vNFTot auto = vNF 500.00 + parcela RTC 40.00 = 540.00
         let mut ibs_cbs = IbsCbsTotData::new("500.00");
         ibs_cbs.g_ibs_v_ibs = Some("25.00".to_string());
         ibs_cbs.g_cbs_v_cbs = Some("15.00".to_string());
@@ -957,6 +962,7 @@ mod tests {
             SchemaVersion::PL010,
             default_method(),
             None,
+            4_000, // parcela RTC: 25.00 + 15.00
         );
 
         assert!(

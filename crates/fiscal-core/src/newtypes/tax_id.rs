@@ -8,37 +8,50 @@ use crate::FiscalError;
 
 // ── Tax ID (CPF / CNPJ) ─────────────────────────────────────────────────────
 
+/// Whether `s` has the format of a CNPJ: 12 characters `[0-9A-Z]` (root and
+/// branch, alphanumeric since NT 2025.001) followed by 2 numeric check digits.
+///
+/// The check digits are not verified.
+pub fn is_valid_cnpj_format(s: &str) -> bool {
+    s.len() == 14
+        && s.bytes()
+            .enumerate()
+            .all(|(i, b)| b.is_ascii_digit() || (i < 12 && b.is_ascii_uppercase()))
+}
+
 /// Validated Brazilian tax identifier — either a CPF (11 digits) or CNPJ
-/// (14 digits).
+/// (14 characters, see [`is_valid_cnpj_format`]).
 ///
-/// The constructor strips all non-digit characters (dots, dashes, slashes)
-/// and validates that the result is exactly 11 or 14 digits. Check-digit
-/// validation is intentionally skipped because many test fixtures use
-/// synthetic CNPJs.
+/// The constructor drops the mask (dots, dashes, slashes, spaces), turns
+/// letters into upper case and validates the result. Check-digit validation is
+/// intentionally skipped because many test fixtures use synthetic CNPJs.
 ///
-/// `Display` renders the raw digits (no formatting).
+/// `Display` renders the raw value (no formatting).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export))]
 pub struct TaxId(pub String);
 
 impl TaxId {
-    /// Create a new `TaxId`, stripping formatting and validating digit count.
+    /// Create a new `TaxId`, stripping formatting and validating the value.
     ///
     /// # Errors
     ///
-    /// Returns [`FiscalError::InvalidTaxData`] if the stripped value is not
-    /// exactly 11 or 14 ASCII digits.
+    /// Returns [`FiscalError::InvalidTaxData`] if the stripped value is neither
+    /// 11 digits (CPF) nor a CNPJ.
     pub fn new(s: &str) -> Result<Self, FiscalError> {
-        let digits: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
-        if digits.len() != 11 && digits.len() != 14 {
+        let id: String = s
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_uppercase())
+            .collect();
+        let is_cpf = id.len() == 11 && id.bytes().all(|b| b.is_ascii_digit());
+        if !is_cpf && !is_valid_cnpj_format(&id) {
             return Err(FiscalError::InvalidTaxData(format!(
-                "Tax ID must be 11 (CPF) or 14 (CNPJ) digits, got {} digits from \"{}\"",
-                digits.len(),
-                s
+                "Tax ID must be a CPF (11 digits) or a CNPJ (14 characters), got \"{s}\""
             )));
         }
-        Ok(Self(digits))
+        Ok(Self(id))
     }
 
     /// Return the stored digits as a string slice.
@@ -107,6 +120,20 @@ mod tests {
         let tid = TaxId::new("12.345.678/0001-95").unwrap();
         assert_eq!(tid.digits(), "12345678000195");
         assert!(tid.is_cnpj());
+    }
+
+    #[test]
+    fn tax_id_keeps_the_letters_of_an_alphanumeric_cnpj() {
+        let tid = TaxId::new("12.abc.345/01DE-35").unwrap();
+        assert_eq!(tid.digits(), "12ABC34501DE35");
+        assert!(tid.is_cnpj());
+    }
+
+    #[test]
+    fn tax_id_rejects_letters_outside_the_cnpj_root() {
+        // letters in the check digits, and a CPF-sized value with a letter
+        assert!(TaxId::new("12ABC34501DE3X").is_err());
+        assert!(TaxId::new("1234567890A").is_err());
     }
 
     #[test]

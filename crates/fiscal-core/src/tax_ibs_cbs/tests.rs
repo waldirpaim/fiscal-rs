@@ -130,11 +130,22 @@ fn ibs_cbs_tot_with_gibs_and_gcbs() {
     assert!(xml.contains("<vCBS>90.00</vCBS>"));
 }
 
+fn bare_g_ibs_cbs() -> GIbsCbsData {
+    GIbsCbsData::new(
+        "1000.00",
+        GIbsUfData::new("18.0000", "180.00"),
+        GIbsMunData::new("5.0000", "50.00"),
+        GCbsData::new("9.0000", "90.00"),
+    )
+}
+
 #[test]
 fn trib_regular_xml() {
-    let data = IbsCbsData::new("00", "12345678").g_trib_regular(GTribRegularData::new(
-        "01", "99999999", "18.0000", "180.00", "5.0000", "50.00", "9.0000", "90.00",
-    ));
+    let data = IbsCbsData::new("00", "12345678")
+        .g_ibs_cbs(bare_g_ibs_cbs())
+        .g_trib_regular(GTribRegularData::new(
+            "01", "99999999", "18.0000", "180.00", "5.0000", "50.00", "9.0000", "90.00",
+        ));
     let xml = build_ibs_cbs_xml(&data);
     assert!(xml.contains("<gTribRegular>"));
     assert!(xml.contains("<CSTReg>01</CSTReg>"));
@@ -144,9 +155,11 @@ fn trib_regular_xml() {
 
 #[test]
 fn trib_compra_gov_xml() {
-    let data = IbsCbsData::new("00", "12345678").g_trib_compra_gov(GTribCompraGovData::new(
-        "18.0000", "180.00", "5.0000", "50.00", "9.0000", "90.00",
-    ));
+    let data = IbsCbsData::new("00", "12345678")
+        .g_ibs_cbs(bare_g_ibs_cbs())
+        .g_trib_compra_gov(GTribCompraGovData::new(
+            "18.0000", "180.00", "5.0000", "50.00", "9.0000", "90.00",
+        ));
     let xml = build_ibs_cbs_xml(&data);
     assert!(xml.contains("<gTribCompraGov>"));
     assert!(xml.contains("<pAliqIBSUF>18.0000</pAliqIBSUF>"));

@@ -18,4 +18,4 @@ pub use access_key::{AccessKey, is_valid_access_key_format};
 pub use monetary::{Cents, Rate, Rate4};
 pub use product_codes::{Cfop, Gtin, Ncm};
 pub use state::{IbgeCode, StateCode};
-pub use tax_id::TaxId;
+pub use tax_id::{TaxId, is_valid_cnpj_format};

@@ -80,7 +80,8 @@ fn format_datetime_mdfe(dt: &chrono::DateTime<chrono::FixedOffset>, uf: &str) ->
 
 /// Choose `CNPJ` or `CPF` tag by tax-id length (14 → CNPJ, otherwise CPF).
 fn tax_id_tag(tax_id: &str) -> &'static str {
-    if tax_id.chars().filter(|c| c.is_ascii_digit()).count() == 14 {
+    // Letters count: the CNPJ is alphanumeric since NT 2025.001.
+    if tax_id.chars().filter(char::is_ascii_alphanumeric).count() == 14 {
         "CNPJ"
     } else {
         "CPF"
@@ -564,6 +565,12 @@ mod tests {
             out, "2026-06-04T08:30:00-04:00",
             "instant must be preserved when converting to AM offset"
         );
+    }
+
+    #[test]
+    fn tax_id_tag_counts_the_letters_of_a_cnpj() {
+        assert_eq!(tax_id_tag("12ABC34501DE35"), "CNPJ");
+        assert_eq!(tax_id_tag("12345678901"), "CPF");
     }
 
     #[test]

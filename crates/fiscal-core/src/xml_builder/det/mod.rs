@@ -32,6 +32,8 @@ const HOMOLOGATION_XPROD: &str =
 pub struct DetResult {
     /// The serialised `<det>` XML string.
     pub xml: String,
+    /// `vItem` in cents as written in this `<det>`, when it was emitted.
+    pub v_item: Option<i64>,
     /// Accumulated ICMS totals contributed by this item.
     pub icms_totals: IcmsTotals,
     /// IPI value in cents contributed by this item.
@@ -70,7 +72,7 @@ pub struct DetResult {
 /// o vItem soma também vIBS + vCBS + vIS + vTotIBSMonoItem + vTotCBSMonoItem.
 /// Em 2025/2026 a regra manda NÃO somar (Exceção 1) → 0. Usa os mesmos valores
 /// que vão no XML (vIBS ausente sai como 0.00).
-fn v_item_rtc_2027(item: &InvoiceItemData, data: &InvoiceBuildData) -> i64 {
+pub(super) fn v_item_rtc_2027(item: &InvoiceItemData, data: &InvoiceBuildData) -> i64 {
     use chrono::Datelike;
     if data.issued_at.year() < 2027 {
         return 0;
@@ -256,6 +258,16 @@ pub(crate) fn build_det(
 
         // Build IBS/CBS -- optional, inside <imposto>
         if let Some(ref ibs_cbs_data) = item.ibs_cbs {
+            // XSD: gTribRegular and gTribCompraGov only exist inside gIBSCBS.
+            if ibs_cbs_data.g_ibs_cbs.is_none()
+                && (ibs_cbs_data.g_trib_regular.is_some()
+                    || ibs_cbs_data.g_trib_compra_gov.is_some())
+            {
+                return Err(FiscalError::InvalidTaxData(format!(
+                    "Item {}: gTribRegular and gTribCompraGov require gIBSCBS",
+                    item.item_number
+                )));
+            }
             imposto_children.push(tax_ibs_cbs::build_ibs_cbs_xml(ibs_cbs_data));
         }
     }
@@ -433,6 +445,7 @@ pub(crate) fn build_det(
 
     // Compute vItem for PL_010 — matching PHP calculateTtensValues2
     // Emitted inside <det> when schema >= PL_010 and at least one item has IBS/CBS data.
+    let mut v_item_emitted = None;
     let v_item_xml =
         if data.schema_version.is_pl010() && data.items.iter().any(|i| i.ibs_cbs.is_some()) {
             let v_item_cents = if let Some(ref explicit) = item.v_item {
@@ -468,6 +481,7 @@ pub(crate) fn build_det(
                     + v_cofins_st
                     + v_item_rtc_2027(item, data)
             };
+            v_item_emitted = Some(v_item_cents);
             let v_item_str = format_cents(v_item_cents, 2);
             tag("vItem", &[], TagContent::Text(&v_item_str))
         } else {
@@ -496,6 +510,7 @@ pub(crate) fn build_det(
 
     Ok(DetResult {
         xml,
+        v_item: v_item_emitted,
         icms_totals,
         v_ipi,
         v_pis: item.pis_v_pis.map(|c| c.0).unwrap_or(0),

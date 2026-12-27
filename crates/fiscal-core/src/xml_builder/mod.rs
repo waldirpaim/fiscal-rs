@@ -98,6 +98,11 @@ fn generate_xml(data: &InvoiceBuildData) -> Result<InvoiceXmlResult, FiscalError
     let mut total_pis_st: i64 = 0;
     let mut total_cofins_st: i64 = 0;
     let mut any_ind_deduz_deson = false;
+    // IBS/CBS/IS share of vNFTot, the same one each item adds to vItem.
+    let mut total_rtc: i64 = 0;
+    // With a vItem informed by the caller, vNFTot has to add the written values.
+    let mut total_v_item: i64 = 0;
+    let mut informed_v_item = false;
 
     let mut det_elements = Vec::with_capacity(data.items.len());
     for item in &data.items {
@@ -109,6 +114,11 @@ fn generate_xml(data: &InvoiceBuildData) -> Result<InvoiceXmlResult, FiscalError
         // Only accumulate into totals when indTot == 1 (the default)
         if det_result.ind_tot == 1 {
             total_products += item.total_price.0;
+            total_rtc += det::v_item_rtc_2027(item, data);
+            if let Some(v_item) = det_result.v_item {
+                total_v_item += v_item;
+                informed_v_item |= item.v_item.is_some();
+            }
             total_ipi += det_result.v_ipi;
             total_pis += det_result.v_pis;
             total_cofins += det_result.v_cofins;
@@ -178,7 +188,9 @@ fn generate_xml(data: &InvoiceBuildData) -> Result<InvoiceXmlResult, FiscalError
         data.ibs_cbs_tot.as_ref(),
         data.schema_version,
         data.calculation_method,
-        data.v_nf_tot_override,
+        data.v_nf_tot_override
+            .or(informed_v_item.then_some(crate::newtypes::Cents(total_v_item))),
+        total_rtc,
     ));
 
     inf_children.push(transp::build_transp(data));

@@ -83,7 +83,11 @@ fn build_g_cbs(data: &GCbsData) -> String {
     tag("gCBS", &[], TagContent::Children(children))
 }
 
-fn build_g_ibs_cbs(data: &GIbsCbsData) -> String {
+fn build_g_ibs_cbs(
+    data: &GIbsCbsData,
+    trib_regular: Option<&GTribRegularData>,
+    trib_compra_gov: Option<&GTribCompraGovData>,
+) -> String {
     let mut children = vec![tag("vBC", &[], TagContent::Text(&data.v_bc))];
     children.push(build_g_ibs_uf(&data.g_ibs_uf));
     children.push(build_g_ibs_mun(&data.g_ibs_mun));
@@ -91,6 +95,13 @@ fn build_g_ibs_cbs(data: &GIbsCbsData) -> String {
     let v_ibs_val = data.v_ibs.as_deref().unwrap_or("0.00");
     children.push(tag("vIBS", &[], TagContent::Text(v_ibs_val)));
     children.push(build_g_cbs(&data.g_cbs));
+    // XSD (TCIBS_NFe): both groups close gIBSCBS, after gCBS.
+    if let Some(g) = trib_regular {
+        children.push(build_g_trib_regular(g));
+    }
+    if let Some(g) = trib_compra_gov {
+        children.push(build_g_trib_compra_gov(g));
+    }
     tag("gIBSCBS", &[], TagContent::Children(children))
 }
 
@@ -293,6 +304,10 @@ fn build_g_cred_pres_oper(data: &GCredPresOperData) -> String {
 }
 
 /// Build the complete `<IBSCBS>` XML string for an invoice item.
+///
+/// `gTribRegular` and `gTribCompraGov` go inside `gIBSCBS`; without it they
+/// have no place in the layout and are not written (the NF-e builder rejects
+/// that combination).
 pub fn build_ibs_cbs_xml(data: &IbsCbsData) -> String {
     let mut children = vec![
         tag("CST", &[], TagContent::Text(&data.cst)),
@@ -303,15 +318,11 @@ pub fn build_ibs_cbs_xml(data: &IbsCbsData) -> String {
     }
     // gIBSCBS (ad-valorem) -- choice with gIBSCBSMono
     if let Some(ref g) = data.g_ibs_cbs {
-        children.push(build_g_ibs_cbs(g));
-    }
-    // gTribRegular -- appended inside IBSCBS after gIBSCBS
-    if let Some(ref g) = data.g_trib_regular {
-        children.push(build_g_trib_regular(g));
-    }
-    // gTribCompraGov
-    if let Some(ref g) = data.g_trib_compra_gov {
-        children.push(build_g_trib_compra_gov(g));
+        children.push(build_g_ibs_cbs(
+            g,
+            data.g_trib_regular.as_ref(),
+            data.g_trib_compra_gov.as_ref(),
+        ));
     }
     // gIBSCBSMono -- choice with gIBSCBS
     if let Some(ref g) = data.g_ibs_cbs_mono {
