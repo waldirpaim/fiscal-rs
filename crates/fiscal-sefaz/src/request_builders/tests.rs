@@ -2523,3 +2523,187 @@ fn rtc_tp_autor_is_written_as_informed() {
     );
     assert!(issuer.contains("<tpAutor>1</tpAutor>"));
 }
+
+// ── RTC: etapa 2 da NT 2026.011 (sem XSD publicado) ─────────────
+
+fn ajuste_header() -> RtcEventHeader<'static> {
+    RtcEventHeader {
+        access_key: TEST_KEY,
+        seq: 1,
+        environment: SefazEnvironment::Homologation,
+        tax_id: TEST_CNPJ,
+        c_uf: "SP",
+        ver_aplic: "APP-1.0",
+    }
+}
+
+/// Confere o envelope e o `detEvento` inteiro, do autor até o fim.
+fn assert_ajuste(xml: &str, code: u32, tp_autor: u8, body: &str) {
+    assert!(xml.contains("<cOrgao>92</cOrgao>"), "{xml}");
+    assert!(xml.contains(&format!("<tpEvento>{code}</tpEvento>")));
+    let expected = format!(
+        "<descEvento>{}</descEvento><cOrgaoAutor>35</cOrgaoAutor><tpAutor>{tp_autor}</tpAutor><verAplic>APP-1.0</verAplic>{body}</detEvento>",
+        event_description(code)
+    );
+    assert!(xml.contains(&expected), "{xml}");
+}
+
+fn credito() -> [RtcCreditoItem; 1] {
+    [RtcCreditoItem {
+        item: 2,
+        v_ibs: 1.5,
+        v_cbs: 3.0,
+    }]
+}
+
+#[test]
+fn rtc_issuer_stage_two_events() {
+    let h = ajuste_header();
+    let trib = [RtcTribRegularItem {
+        item: 1,
+        cst: "000".into(),
+        c_class_trib: "000001".into(),
+        p_ibs_uf: 0.1,
+        v_ibs_uf: 1.0,
+        p_ibs_mun: 0.0,
+        v_ibs_mun: 0.0,
+        p_cbs: 0.9,
+        v_cbs: 9.0,
+    }];
+    assert_ajuste(
+        &build_rtc_decl_tributo_nao_internalizado(&h, &trib, None),
+        112124,
+        1,
+        "<indInternalizacao>0</indInternalizacao><gTribRegular nItem=\"1\"><CSTReg>000</CSTReg><cClassTribReg>000001</cClassTribReg><pAliqEfetRegIBSUF>0.1000</pAliqEfetRegIBSUF><vTribRegIBSUF>1.00</vTribRegIBSUF><pAliqEfetRegIBSMun>0.0000</pAliqEfetRegIBSMun><vTribRegIBSMun>0.00</vTribRegIBSMun><pAliqEfetRegCBS>0.9000</pAliqEfetRegCBS><vTribRegCBS>9.00</vTribRegCBS></gTribRegular>",
+    );
+    let adiantado = [RtcPagAntecipadoItem {
+        item: 1,
+        ref_nfe: vec![TEST_KEY.to_string(), TEST_KEY.to_string()],
+    }];
+    assert_ajuste(
+        &build_rtc_info_pagto_antecipado(&h, &adiantado, None),
+        112160,
+        1,
+        &format!(
+            "<gPagAntecipado nItem=\"1\"><gRefNFe><refNFe>{TEST_KEY}</refNFe></gRefNFe><gRefNFe><refNFe>{TEST_KEY}</refNFe></gRefNFe></gPagAntecipado>"
+        ),
+    );
+}
+
+#[test]
+fn rtc_credit_reversal_events() {
+    let h = ajuste_header();
+    let presumido = "<gCredPresOper nItem=\"2\"><vCredPresIBS>1.50</vCredPresIBS><vCredPresCBS>3.00</vCredPresCBS></gCredPresOper>";
+    let bens =
+        "<gCredito nItem=\"2\"><vCredIBS>1.50</vCredIBS><vCredCBS>3.00</vCredCBS></gCredito>";
+    for tp_autor in [1, 2] {
+        assert_ajuste(
+            &build_rtc_estorno_cred_presumido_nota(&h, tp_autor, &credito(), None),
+            211114,
+            tp_autor,
+            presumido,
+        );
+    }
+    assert_ajuste(
+        &build_rtc_estorno_cred_presumido_evento(&h, 2, 3, &credito(), None),
+        211118,
+        2,
+        &format!("<idEvento>ID211110{TEST_KEY}03</idEvento>{presumido}"),
+    );
+    let comb = [RtcEstornoCombItem {
+        item: 2,
+        v_ibs: 1.5,
+        v_cbs: 3.0,
+        quantidade: 10.0,
+        unidade: "L".into(),
+    }];
+    assert_ajuste(
+        &build_rtc_estorno_credito_comb(&h, 1, &comb, None),
+        211144,
+        2,
+        &format!(
+            "<idEvento>ID211140{TEST_KEY}01</idEvento><gConsumoComb nItem=\"2\"><vIBS>1.50</vIBS><vCBS>3.00</vCBS><gControleEstoque><qComb>10.0000</qComb><uComb>L</uComb></gControleEstoque></gConsumoComb>"
+        ),
+    );
+    assert_ajuste(
+        &build_rtc_estorno_credito_bens(&h, 1, &credito(), None),
+        211154,
+        2,
+        &format!("<idEvento>ID211150{TEST_KEY}01</idEvento>{bens}"),
+    );
+    assert_ajuste(
+        &build_rtc_estorno_credito_bens_automatico(&h, &credito(), None),
+        211158,
+        2,
+        bens,
+    );
+    let generico = [RtcEstornoGenericoItem {
+        item: 2,
+        v_ibs: 1.5,
+        v_cbs: 3.0,
+        c_motivo: 9,
+        x_motivo: "A & B".into(),
+    }];
+    assert_ajuste(
+        &build_rtc_estorno_credito_generico(&h, &generico, None),
+        211190,
+        2,
+        "<gCredito nItem=\"2\"><vCredIBS>1.50</vCredIBS><vCredCBS>3.00</vCredCBS><cMotivo>9</cMotivo><xMotivo>A &amp; B</xMotivo></gCredito>",
+    );
+}
+
+#[test]
+fn rtc_incentivised_area_and_consortium_events() {
+    let h = ajuste_header();
+    let entrada = [RtcIbsEntradaItem {
+        item: 1,
+        v_bc: 100.0,
+        cst: "000".into(),
+        c_class_trib: "000001".into(),
+        p_ibs_uf: 0.07,
+        v_ibs_uf: 0.07,
+        p_ibs_mun: 0.0,
+        v_ibs_mun: 0.0,
+    }];
+    assert_ajuste(
+        &build_rtc_decl_ibs_entrada_incentivada(&h, &entrada, None),
+        211170,
+        2,
+        "<indInternalizacao>0</indInternalizacao><gTribIBS nItem=\"1\"><vBC>100.00</vBC><CST>000</CST><cClassTrib>000001</cClassTrib><pAliqEfetIBSUF>0.0700</pAliqEfetIBSUF><vTribIBSUF>0.07</vTribIBSUF><pAliqEfetIBSMun>0.0000</pAliqEfetIBSMun><vTribIBSMun>0.00</vTribIBSMun></gTribIBS>",
+    );
+    let partes = [
+        RtcEnte::Uf("51".into()),
+        RtcEnte::Municipio("5103403".into()),
+        RtcEnte::Uniao,
+    ]
+    .map(|ente| RtcParticipacao {
+        ente,
+        p_participacao: 25.0,
+    });
+    assert_ajuste(
+        &build_rtc_participacao_consorcio(&h, &partes, None),
+        211180,
+        2,
+        "<gPercParticipacao nOcor=\"1\"><cUFEnteGov>51</cUFEnteGov><pParticipacao>25.0000</pParticipacao></gPercParticipacao><gPercParticipacao nOcor=\"2\"><cMunEnteGov>5103403</cMunEnteGov><pParticipacao>25.0000</pParticipacao></gPercParticipacao><gPercParticipacao nOcor=\"3\"><cUniao>91</cUniao><pParticipacao>25.0000</pParticipacao></gPercParticipacao>",
+    );
+}
+
+#[test]
+fn rtc_ver_aplic_is_escaped() {
+    let old = build_rtc_info_pagto_integral(
+        TEST_KEY,
+        1,
+        SefazEnvironment::Homologation,
+        TEST_CNPJ,
+        "SP",
+        1,
+        "ERP & Cia",
+        None,
+    );
+    let mut header = ajuste_header();
+    header.ver_aplic = "ERP & Cia";
+    let new = build_rtc_estorno_credito_bens_automatico(&header, &credito(), None);
+    for xml in [old, new] {
+        assert!(xml.contains("<verAplic>ERP &amp; Cia</verAplic>"), "{xml}");
+    }
+}

@@ -18,7 +18,7 @@ impl SefazClient {
     /// `uf` is the author's state: it goes in `<cOrgaoAutor>` and never
     /// selects the endpoint. The built `<infEvento>` is signed before
     /// transmit, and the signed XML is returned for the `procEventoNFe`.
-    async fn send_rtc_event(
+    pub(super) async fn send_rtc_event(
         &self,
         uf: &str,
         environment: SefazEnvironment,

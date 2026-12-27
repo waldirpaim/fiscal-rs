@@ -1,5 +1,6 @@
 use fiscal_core::state_codes::get_state_code;
 use fiscal_core::types::SefazEnvironment;
+use fiscal_core::xml_utils::escape_xml;
 
 use super::event_core::event_types;
 use super::helpers::build_event_xml_with_org;
@@ -7,7 +8,7 @@ use super::helpers::build_event_xml_with_org;
 // ── Internal helpers ────────────────────────────────────────────────────────
 
 /// `cOrgao` of the events authorized by SVRS (NT 2026.011, §2.1).
-const SVRS_ORG_CODE: &str = "92";
+pub(super) const SVRS_ORG_CODE: &str = "92";
 /// `cOrgao` of the events authorized by the Ambiente Nacional.
 const AN_ORG_CODE: &str = "91";
 
@@ -130,6 +131,7 @@ pub fn build_rtc_info_pagto_integral(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>{tp_autor}</tpAutor>\
@@ -166,6 +168,7 @@ pub fn build_rtc_sol_aprop_cred_presumido(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>{tp_autor}</tpAutor>\
@@ -213,6 +216,7 @@ pub fn build_rtc_destino_consumo_pessoal(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>{tp_autor}</tpAutor>\
@@ -259,6 +263,7 @@ pub fn build_rtc_aceite_debito(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>2</tpAutor>\
@@ -297,6 +302,7 @@ pub fn build_rtc_apropriacao_cred_cbs_devolucao(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>{tp_autor}</tpAutor>\
@@ -335,6 +341,7 @@ pub fn build_rtc_aceite_credito(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>2</tpAutor>\
@@ -367,6 +374,7 @@ pub fn build_rtc_imobilizacao_item(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>2</tpAutor>\
@@ -410,6 +418,7 @@ pub fn build_rtc_apropriacao_credito_comb(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>2</tpAutor>\
@@ -453,6 +462,7 @@ pub fn build_rtc_apropriacao_credito_bens(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>2</tpAutor>\
@@ -492,6 +502,7 @@ pub fn build_rtc_manif_transf_cred_ibs(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>8</tpAutor>\
@@ -524,6 +535,7 @@ pub fn build_rtc_manif_transf_cred_cbs(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>8</tpAutor>\
@@ -557,6 +569,7 @@ pub fn build_rtc_cancela_evento(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <verAplic>{ver_aplic}</verAplic>\
@@ -594,6 +607,7 @@ pub fn build_rtc_importacao_zfm(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>1</tpAutor>\
@@ -637,6 +651,7 @@ pub fn build_rtc_roubo_perda_adquirente(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>2</tpAutor>\
@@ -680,6 +695,7 @@ pub fn build_rtc_roubo_perda_fornecedor(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>1</tpAutor>\
@@ -726,6 +742,7 @@ pub fn build_rtc_fornecimento_nao_realizado(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>1</tpAutor>\
@@ -769,6 +786,7 @@ pub fn build_rtc_atualizacao_data_entrega(
     let c_orgao = get_state_code(c_uf)
         .map(|c| c.to_string())
         .unwrap_or_default();
+    let ver_aplic = escape_xml(ver_aplic);
     let additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
          <tpAutor>1</tpAutor>\
