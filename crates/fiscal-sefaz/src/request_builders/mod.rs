@@ -39,7 +39,8 @@ pub use event_batch::{
 pub use conciliacao::{ConciliacaoDetPag, build_conciliacao_request};
 
 pub use rtc::{
-    RtcCredPresItem, RtcCredPresSub, RtcItem, build_rtc_aceite_debito,
+    RtcCredPresItem, RtcCredPresSub, RtcCreditoCbsItem, RtcItem, build_rtc_aceite_credito,
+    build_rtc_aceite_debito, build_rtc_apropriacao_cred_cbs_devolucao,
     build_rtc_apropriacao_credito_bens, build_rtc_apropriacao_credito_comb,
     build_rtc_atualizacao_data_entrega, build_rtc_cancela_evento,
     build_rtc_destino_consumo_pessoal, build_rtc_fornecimento_nao_realizado,

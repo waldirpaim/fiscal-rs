@@ -1904,6 +1904,7 @@ fn rtc_info_pagto_integral_structure() {
         SefazEnvironment::Homologation,
         TEST_CNPJ,
         "SP",
+        1,
         "FISCAL-RS-1.0",
         None,
     );
@@ -1922,13 +1923,12 @@ fn rtc_sol_aprop_cred_presumido_structure() {
     let itens = vec![RtcCredPresItem {
         item: 1,
         v_bc: 1000.00,
+        c_cred_pres: "01".to_string(),
         g_ibs: Some(RtcCredPresSub {
-            c_cred_pres: "001".to_string(),
             p_cred_pres: 0.0525,
             v_cred_pres: 52.50,
         }),
         g_cbs: Some(RtcCredPresSub {
-            c_cred_pres: "002".to_string(),
             p_cred_pres: 0.0312,
             v_cred_pres: 31.20,
         }),
@@ -1939,6 +1939,7 @@ fn rtc_sol_aprop_cred_presumido_structure() {
         SefazEnvironment::Homologation,
         TEST_CNPJ,
         "SP",
+        2,
         "APP-1.0",
         &itens,
         None,
@@ -1950,11 +1951,12 @@ fn rtc_sol_aprop_cred_presumido_structure() {
     assert!(xml.contains("<cOrgaoAutor>35</cOrgaoAutor>"));
     assert!(xml.contains("<tpAutor>2</tpAutor>"));
     assert!(xml.contains("<verAplic>APP-1.0</verAplic>"));
-    assert!(xml.contains("<gCredPres nItem=\"1\">"));
-    assert!(xml.contains("<vBC>1000.00</vBC>"));
-    assert!(xml.contains("<gIBS><cCredPres>001</cCredPres><pCredPres>0.0525</pCredPres><vCredPres>52.50</vCredPres></gIBS>"));
-    assert!(xml.contains("<gCBS><cCredPres>002</cCredPres><pCredPres>0.0312</pCredPres><vCredPres>31.20</vCredPres></gCBS>"));
-    assert!(xml.contains("</gCredPres>"));
+    assert!(xml.contains(concat!(
+        "<gCredPresOper nItem=\"1\"><vBCCredPres>1000.00</vBCCredPres><cCredPres>01</cCredPres>",
+        "<gIBSCredPres><pCredPres>0.0525</pCredPres><vCredPres>52.50</vCredPres></gIBSCredPres>",
+        "<gCBSCredPres><pCredPres>0.0312</pCredPres><vCredPres>31.20</vCredPres></gCBSCredPres>",
+        "</gCredPresOper>"
+    )));
 }
 
 // ── RTC: build_rtc_destino_consumo_pessoal (lines 1957-1996) ────
@@ -2438,4 +2440,86 @@ fn access_key_with_letters_outside_the_cnpj_is_rejected() {
         "5126111222333000018155001000000001112345678A",
         SefazEnvironment::Homologation,
     );
+}
+
+// ── RTC: corpo dos eventos da NT 2026.011 ───────────────────────
+
+#[test]
+fn rtc_apropriacao_cred_cbs_devolucao_body() {
+    let itens = [
+        RtcCreditoCbsItem {
+            item: 1,
+            v_cred_cbs: 9.25,
+        },
+        RtcCreditoCbsItem {
+            item: 3,
+            v_cred_cbs: 10.0,
+        },
+    ];
+    for tp_autor in [1, 2] {
+        let xml = build_rtc_apropriacao_cred_cbs_devolucao(
+            TEST_KEY,
+            1,
+            SefazEnvironment::Homologation,
+            TEST_CNPJ,
+            "SP",
+            tp_autor,
+            "APP-1.0",
+            &itens,
+            None,
+        );
+        assert!(xml.contains("<cOrgao>91</cOrgao>"));
+        assert!(xml.contains("<tpEvento>211122</tpEvento>"));
+        assert!(xml.contains(&format!(
+            "<descEvento>Solicitação de Apropriação de Crédito de CBS relativo a bens recebidos em devolução de vendas anteriores a janeiro/2027</descEvento><cOrgaoAutor>35</cOrgaoAutor><tpAutor>{tp_autor}</tpAutor><verAplic>APP-1.0</verAplic><gCreditoCBS nItem=\"1\"><vCredCBS>9.25</vCredCBS></gCreditoCBS><gCreditoCBS nItem=\"3\"><vCredCBS>10.00</vCredCBS></gCreditoCBS></detEvento>"
+        )));
+    }
+}
+
+#[test]
+fn rtc_aceite_credito_body() {
+    for ind_aceitacao in [0, 1] {
+        let xml = build_rtc_aceite_credito(
+            TEST_KEY,
+            1,
+            SefazEnvironment::Homologation,
+            TEST_CNPJ,
+            "SP",
+            "APP-1.0",
+            ind_aceitacao,
+            None,
+        );
+        assert!(xml.contains("<cOrgao>92</cOrgao>"));
+        assert!(xml.contains("<tpEvento>211134</tpEvento>"));
+        assert!(xml.contains(&format!(
+            "<descEvento>Aceite de crédito na apuração por emissão de nota de débito</descEvento><cOrgaoAutor>35</cOrgaoAutor><tpAutor>2</tpAutor><verAplic>APP-1.0</verAplic><indAceitacao>{ind_aceitacao}</indAceitacao></detEvento>"
+        )));
+    }
+}
+
+#[test]
+fn rtc_tp_autor_is_written_as_informed() {
+    let recipient = build_rtc_info_pagto_integral(
+        TEST_KEY,
+        1,
+        SefazEnvironment::Homologation,
+        TEST_CNPJ,
+        "SP",
+        2,
+        "APP-1.0",
+        None,
+    );
+    assert!(recipient.contains("<tpAutor>2</tpAutor>"));
+    let issuer = build_rtc_sol_aprop_cred_presumido(
+        TEST_KEY,
+        1,
+        SefazEnvironment::Homologation,
+        TEST_CNPJ,
+        "SP",
+        1,
+        "APP-1.0",
+        &[],
+        None,
+    );
+    assert!(issuer.contains("<tpAutor>1</tpAutor>"));
 }

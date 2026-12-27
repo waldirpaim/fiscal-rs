@@ -8,6 +8,8 @@ use super::helpers::build_event_xml_with_org;
 
 /// `cOrgao` of the events authorized by SVRS (NT 2026.011, §2.1).
 const SVRS_ORG_CODE: &str = "92";
+/// `cOrgao` of the events authorized by the Ambiente Nacional.
+const AN_ORG_CODE: &str = "91";
 
 // ── RTC (Reforma Tributária Complementar) event builders ────────────────────
 
@@ -77,37 +79,51 @@ impl RtcItem {
     }
 }
 
-/// Item for crédito presumido events.
+/// Item for crédito presumido events (`<gCredPresOper>`).
 #[derive(Debug, Clone)]
 pub struct RtcCredPresItem {
     /// Item number.
     pub item: u32,
-    /// Base de cálculo.
+    /// Base de cálculo (`vBCCredPres`).
     pub v_bc: f64,
-    /// IBS sub-group. Optional.
+    /// Código do crédito presumido (`cCredPres`, two digits).
+    pub c_cred_pres: String,
+    /// IBS sub-group (`gIBSCredPres`). Optional.
     pub g_ibs: Option<RtcCredPresSub>,
-    /// CBS sub-group. Optional.
+    /// CBS sub-group (`gCBSCredPres`). Optional.
     pub g_cbs: Option<RtcCredPresSub>,
 }
 
 /// Sub-group for crédito presumido IBS or CBS.
 #[derive(Debug, Clone)]
 pub struct RtcCredPresSub {
-    /// Código do crédito presumido.
-    pub c_cred_pres: String,
     /// Percentual.
     pub p_cred_pres: f64,
     /// Valor.
     pub v_cred_pres: f64,
 }
 
+/// Item of the crédito de CBS request (`<gCreditoCBS>`, tpEvento=211122).
+#[derive(Debug, Clone)]
+pub struct RtcCreditoCbsItem {
+    /// Item number.
+    pub item: u32,
+    /// CBS credit value (`vCredCBS`).
+    pub v_cred_cbs: f64,
+}
+
 /// Build RTC event: Informação de pagamento integral (tpEvento=112110).
+///
+/// `tp_autor` is `1` for the issuer (outbound NF-e, `tpNF=1`) or `2` for the
+/// recipient (inbound NF-e, `tpNF=0`).
+#[allow(clippy::too_many_arguments)]
 pub fn build_rtc_info_pagto_integral(
     access_key: &str,
     seq: u32,
     environment: SefazEnvironment,
     tax_id: &str,
     c_uf: &str,
+    tp_autor: u8,
     ver_aplic: &str,
     org_code_override: Option<&str>,
 ) -> String {
@@ -116,7 +132,7 @@ pub fn build_rtc_info_pagto_integral(
         .unwrap_or_default();
     let additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
-         <tpAutor>1</tpAutor>\
+         <tpAutor>{tp_autor}</tpAutor>\
          <verAplic>{ver_aplic}</verAplic>\
          <indQuitacao>1</indQuitacao>"
     );
@@ -132,6 +148,9 @@ pub fn build_rtc_info_pagto_integral(
 }
 
 /// Build RTC event: Solicitação de apropriação de crédito presumido (tpEvento=211110).
+///
+/// `tp_autor` is `1` for the issuer (inbound NF-e, `tpNF=0`) or `2` for the
+/// recipient (outbound NF-e, `tpNF=1`). The event is for model 55 only.
 #[allow(clippy::too_many_arguments)]
 pub fn build_rtc_sol_aprop_cred_presumido(
     access_key: &str,
@@ -139,6 +158,7 @@ pub fn build_rtc_sol_aprop_cred_presumido(
     environment: SefazEnvironment,
     tax_id: &str,
     c_uf: &str,
+    tp_autor: u8,
     ver_aplic: &str,
     itens: &[RtcCredPresItem],
     org_code_override: Option<&str>,
@@ -148,32 +168,23 @@ pub fn build_rtc_sol_aprop_cred_presumido(
         .unwrap_or_default();
     let mut additional = format!(
         "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
-         <tpAutor>2</tpAutor>\
+         <tpAutor>{tp_autor}</tpAutor>\
          <verAplic>{ver_aplic}</verAplic>"
     );
     for item in itens {
-        let bc = format!("{:.2}", item.v_bc);
         additional.push_str(&format!(
-            "<gCredPres nItem=\"{}\"><vBC>{bc}</vBC>",
-            item.item
+            "<gCredPresOper nItem=\"{}\"><vBCCredPres>{:.2}</vBCCredPres><cCredPres>{}</cCredPres>",
+            item.item, item.v_bc, item.c_cred_pres
         ));
-        if let Some(ref g) = item.g_ibs {
-            let pc = format!("{:.4}", g.p_cred_pres);
-            let vc = format!("{:.2}", g.v_cred_pres);
-            additional.push_str(&format!(
-                "<gIBS><cCredPres>{}</cCredPres><pCredPres>{pc}</pCredPres><vCredPres>{vc}</vCredPres></gIBS>",
-                g.c_cred_pres
-            ));
+        for (tag, group) in [("gIBSCredPres", &item.g_ibs), ("gCBSCredPres", &item.g_cbs)] {
+            if let Some(g) = group {
+                additional.push_str(&format!(
+                    "<{tag}><pCredPres>{:.4}</pCredPres><vCredPres>{:.2}</vCredPres></{tag}>",
+                    g.p_cred_pres, g.v_cred_pres
+                ));
+            }
         }
-        if let Some(ref g) = item.g_cbs {
-            let pc = format!("{:.4}", g.p_cred_pres);
-            let vc = format!("{:.2}", g.v_cred_pres);
-            additional.push_str(&format!(
-                "<gCBS><cCredPres>{}</cCredPres><pCredPres>{pc}</pCredPres><vCredPres>{vc}</vCredPres></gCBS>",
-                g.c_cred_pres
-            ));
-        }
-        additional.push_str("</gCredPres>");
+        additional.push_str("</gCredPresOper>");
     }
     build_event_xml_with_org(
         access_key,
@@ -257,6 +268,82 @@ pub fn build_rtc_aceite_debito(
     build_event_xml_with_org(
         access_key,
         event_types::RTC_ACEITE_DEBITO,
+        seq,
+        tax_id,
+        environment,
+        &additional,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
+    )
+}
+
+/// Build RTC event: Apropriação de crédito de CBS relativo a bens recebidos em
+/// devolução de vendas anteriores a janeiro/2027 (tpEvento=211122).
+///
+/// Unlike the other RTC events it is authorized by the Ambiente Nacional, so
+/// `cOrgao` defaults to `91` (NT 2026.011, §2.13). `tp_autor` is `1` for the
+/// issuer (`tpNF=0`) or `2` for the recipient (`tpNF=1`). Model 55 only.
+#[allow(clippy::too_many_arguments)]
+pub fn build_rtc_apropriacao_cred_cbs_devolucao(
+    access_key: &str,
+    seq: u32,
+    environment: SefazEnvironment,
+    tax_id: &str,
+    c_uf: &str,
+    tp_autor: u8,
+    ver_aplic: &str,
+    itens: &[RtcCreditoCbsItem],
+    org_code_override: Option<&str>,
+) -> String {
+    let c_orgao = get_state_code(c_uf)
+        .map(|c| c.to_string())
+        .unwrap_or_default();
+    let mut additional = format!(
+        "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
+         <tpAutor>{tp_autor}</tpAutor>\
+         <verAplic>{ver_aplic}</verAplic>"
+    );
+    for item in itens {
+        additional.push_str(&format!(
+            "<gCreditoCBS nItem=\"{}\"><vCredCBS>{:.2}</vCredCBS></gCreditoCBS>",
+            item.item, item.v_cred_cbs
+        ));
+    }
+    build_event_xml_with_org(
+        access_key,
+        event_types::RTC_APROPRIACAO_CRED_CBS_DEVOLUCAO,
+        seq,
+        tax_id,
+        environment,
+        &additional,
+        org_code_override.or(Some(AN_ORG_CODE)),
+    )
+}
+
+/// Build RTC event: Aceite de crédito na apuração por emissão de nota de débito
+/// (tpEvento=211134). Sent by the recipient of the NF-e, model 55 only.
+#[allow(clippy::too_many_arguments)]
+pub fn build_rtc_aceite_credito(
+    access_key: &str,
+    seq: u32,
+    environment: SefazEnvironment,
+    tax_id: &str,
+    c_uf: &str,
+    ver_aplic: &str,
+    ind_aceitacao: u8,
+    org_code_override: Option<&str>,
+) -> String {
+    let c_orgao = get_state_code(c_uf)
+        .map(|c| c.to_string())
+        .unwrap_or_default();
+    let additional = format!(
+        "<cOrgaoAutor>{c_orgao}</cOrgaoAutor>\
+         <tpAutor>2</tpAutor>\
+         <verAplic>{ver_aplic}</verAplic>\
+         <indAceitacao>{ind_aceitacao}</indAceitacao>"
+    );
+    build_event_xml_with_org(
+        access_key,
+        event_types::RTC_ACEITE_CREDITO,
         seq,
         tax_id,
         environment,
@@ -485,7 +572,7 @@ pub fn build_rtc_cancela_evento(
         &additional,
         org_code_override.or(Some(if tp_evento_aut == "211122" {
             // Ambiente Nacional (NT 2026.011, regra P23-20).
-            "91"
+            AN_ORG_CODE
         } else {
             SVRS_ORG_CODE
         })),

@@ -4,7 +4,7 @@ use fiscal_core::FiscalError;
 use fiscal_core::state_codes::get_state_code;
 use fiscal_core::types::SefazEnvironment;
 
-use crate::request_builders::{self, RtcCredPresItem, RtcItem};
+use crate::request_builders::{self, RtcCredPresItem, RtcCreditoCbsItem, RtcItem};
 use crate::response_parsers::{self, CancellationResponse};
 use crate::services::SefazService;
 
@@ -33,6 +33,8 @@ impl SefazClient {
     }
 
     /// RTC: Informacao de pagamento integral (tpEvento=112110).
+    ///
+    /// `tp_autor`: 1 = issuer (`tpNF=1`), 2 = recipient (`tpNF=0`).
     #[allow(clippy::too_many_arguments)]
     pub async fn rtc_info_pagto_integral(
         &self,
@@ -41,6 +43,7 @@ impl SefazClient {
         access_key: &str,
         seq: u32,
         tax_id: &str,
+        tp_autor: u8,
         ver_aplic: &str,
     ) -> Result<CancellationResponse, FiscalError> {
         let xml = request_builders::build_rtc_info_pagto_integral(
@@ -49,6 +52,7 @@ impl SefazClient {
             environment,
             tax_id,
             uf,
+            tp_autor,
             ver_aplic,
             None,
         );
@@ -78,6 +82,66 @@ impl SefazClient {
             None,
         );
         self.send_rtc_event(uf, environment, &xml).await
+    }
+
+    /// RTC: Aceite de credito na apuracao por nota de debito (tpEvento=211134).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn rtc_aceite_credito(
+        &self,
+        uf: &str,
+        environment: SefazEnvironment,
+        access_key: &str,
+        seq: u32,
+        tax_id: &str,
+        ver_aplic: &str,
+        ind_aceitacao: u8,
+    ) -> Result<CancellationResponse, FiscalError> {
+        let xml = request_builders::build_rtc_aceite_credito(
+            access_key,
+            seq,
+            environment,
+            tax_id,
+            uf,
+            ver_aplic,
+            ind_aceitacao,
+            None,
+        );
+        self.send_rtc_event(uf, environment, &xml).await
+    }
+
+    /// RTC: Credito de CBS em devolucao de venda anterior a 2027
+    /// (tpEvento=211122). Sent to the Ambiente Nacional.
+    ///
+    /// `tp_autor`: 1 = issuer (`tpNF=0`), 2 = recipient (`tpNF=1`).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn rtc_apropriacao_cred_cbs_devolucao(
+        &self,
+        uf: &str,
+        environment: SefazEnvironment,
+        access_key: &str,
+        seq: u32,
+        tax_id: &str,
+        tp_autor: u8,
+        ver_aplic: &str,
+        itens: &[RtcCreditoCbsItem],
+    ) -> Result<CancellationResponse, FiscalError> {
+        ensure_author_state(uf)?;
+        let xml = request_builders::build_rtc_apropriacao_cred_cbs_devolucao(
+            access_key,
+            seq,
+            environment,
+            tax_id,
+            uf,
+            tp_autor,
+            ver_aplic,
+            itens,
+            None,
+        );
+        let signed_xml = self.sign_event(&xml)?;
+        let raw = self
+            .send_an(SefazService::RecepcaoEvento, environment, &signed_xml)
+            .await?;
+        rtc_response(signed_xml, raw)
     }
 
     /// RTC: Manifestacao transferencia credito IBS (tpEvento=212110).
@@ -268,6 +332,8 @@ impl SefazClient {
     }
 
     /// RTC: Solicitacao de apropriacao de credito presumido (tpEvento=211110).
+    ///
+    /// `tp_autor`: 1 = issuer (`tpNF=0`), 2 = recipient (`tpNF=1`).
     #[allow(clippy::too_many_arguments)]
     pub async fn rtc_sol_aprop_cred_presumido(
         &self,
@@ -276,6 +342,7 @@ impl SefazClient {
         access_key: &str,
         seq: u32,
         tax_id: &str,
+        tp_autor: u8,
         ver_aplic: &str,
         itens: &[RtcCredPresItem],
     ) -> Result<CancellationResponse, FiscalError> {
@@ -285,6 +352,7 @@ impl SefazClient {
             environment,
             tax_id,
             uf,
+            tp_autor,
             ver_aplic,
             itens,
             None,
