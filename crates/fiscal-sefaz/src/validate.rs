@@ -202,7 +202,7 @@ pub fn validate_nfe_xml(xml: &str, version: &str) -> Result<(), FiscalError> {
             let key = &after_id[..quote_end];
             if !is_valid_access_key_format(key) {
                 errors.push(format!(
-                    "Chave de acesso inválida: esperado 44 dígitos, encontrado '{key}'"
+                    "Chave de acesso inválida: esperado 44 caracteres (dígitos, salvo o CNPJ), encontrado '{key}'"
                 ));
             }
         }

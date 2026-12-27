@@ -294,7 +294,7 @@ async fn rtc_cancel_of_211122_goes_to_the_national_environment() {
     let client = nfce_client(CANCEL_RESPONSE);
     for (event, org, host) in [
         ("211122", "91", "nfe.fazenda.gov.br"),
-        ("112150", "92", "nfe.svrs.rs.gov.br"),
+        ("112130", "92", "nfe.svrs.rs.gov.br"),
     ] {
         let response = client
             .rtc_cancela_evento(

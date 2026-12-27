@@ -441,8 +441,8 @@ impl SefazClient {
         Ok(body)
     }
 
-    /// Send a request to SVRS. The endpoint is always SVRS, while
-    /// `issuer_uf` keeps selecting the `<cUF>` of the SOAP envelope.
+    /// Send a request to SVRS. The endpoint is always SVRS; `issuer_uf` is
+    /// only checked as a valid state while the SOAP envelope is built.
     async fn send_svrs(
         &self,
         service: SefazService,

@@ -433,7 +433,7 @@ pub fn validate_xml(xml: &str) -> Result<(), crate::FiscalError> {
             let key = &after_id[..quote_end];
             if !crate::newtypes::is_valid_access_key_format(key) {
                 errors.push(format!(
-                    "Chave de acesso inválida: esperado 44 dígitos, encontrado '{key}'"
+                    "Chave de acesso inválida: esperado 44 caracteres (dígitos, salvo o CNPJ), encontrado '{key}'"
                 ));
             }
         }

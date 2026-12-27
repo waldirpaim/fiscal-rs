@@ -14,10 +14,9 @@ impl SefazClient {
 
     /// Send an RTC event via SVRS RecepcaoEvento (NT 2026.011, §2.1).
     ///
-    /// `uf` is the author's state: it goes in `<cOrgaoAutor>` and in the SOAP
-    /// envelope, never selecting the endpoint. The built `<infEvento>` is
-    /// signed before transmit, and the signed XML is returned for the
-    /// `procEventoNFe`.
+    /// `uf` is the author's state: it goes in `<cOrgaoAutor>` and never
+    /// selects the endpoint. The built `<infEvento>` is signed before
+    /// transmit, and the signed XML is returned for the `procEventoNFe`.
     async fn send_rtc_event(
         &self,
         uf: &str,
