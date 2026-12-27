@@ -270,7 +270,7 @@ async fn rtc_events_go_to_svrs_with_org_92_and_return_the_signed_xml() {
         (SefazEnvironment::Production, "nfe.svrs.rs.gov.br"),
     ] {
         let response = client
-            .rtc_info_pagto_integral("MT", environment, MT_KEY, 1, "11222333000181", "teste")
+            .rtc_info_pagto_integral("MT", environment, MT_KEY, 1, "11222333000181", 1, "teste")
             .await
             .unwrap();
         let (url, envelope) = captured_request(&client);
@@ -391,4 +391,46 @@ async fn rtc_events_refuse_an_authorizer_as_the_author_state() {
     // Nada foi enviado.
     let transport = client.test_transport.as_ref().unwrap();
     assert!(transport.request.lock().unwrap().is_none());
+}
+
+#[tokio::test]
+async fn rtc_211122_goes_to_the_national_environment_and_211134_to_svrs() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    client
+        .rtc_apropriacao_cred_cbs_devolucao(
+            "MT",
+            SefazEnvironment::Production,
+            MT_KEY,
+            1,
+            "11222333000181",
+            2,
+            "teste",
+            &[request_builders::RtcCreditoCbsItem {
+                item: 1,
+                v_cred_cbs: 9.25,
+            }],
+        )
+        .await
+        .unwrap();
+    let (url, envelope) = captured_request(&client);
+    assert!(url.contains("nfe.fazenda.gov.br"), "{url}");
+    assert!(envelope.contains("<cOrgao>91</cOrgao>"));
+    assert!(envelope.contains("<tpEvento>211122</tpEvento>"));
+
+    client
+        .rtc_aceite_credito(
+            "MT",
+            SefazEnvironment::Production,
+            MT_KEY,
+            1,
+            "11222333000181",
+            "teste",
+            1,
+        )
+        .await
+        .unwrap();
+    let (url, envelope) = captured_request(&client);
+    assert!(url.contains("nfe.svrs.rs.gov.br"), "{url}");
+    assert!(envelope.contains("<cOrgao>92</cOrgao>"));
+    assert!(envelope.contains("<tpEvento>211134</tpEvento>"));
 }

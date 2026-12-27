@@ -1904,6 +1904,7 @@ fn rtc_info_pagto_integral_structure() {
         SefazEnvironment::Homologation,
         TEST_CNPJ,
         "SP",
+        1,
         "FISCAL-RS-1.0",
         None,
     );
@@ -1922,13 +1923,12 @@ fn rtc_sol_aprop_cred_presumido_structure() {
     let itens = vec![RtcCredPresItem {
         item: 1,
         v_bc: 1000.00,
+        c_cred_pres: "01".to_string(),
         g_ibs: Some(RtcCredPresSub {
-            c_cred_pres: "001".to_string(),
             p_cred_pres: 0.0525,
             v_cred_pres: 52.50,
         }),
         g_cbs: Some(RtcCredPresSub {
-            c_cred_pres: "002".to_string(),
             p_cred_pres: 0.0312,
             v_cred_pres: 31.20,
         }),
@@ -1939,6 +1939,7 @@ fn rtc_sol_aprop_cred_presumido_structure() {
         SefazEnvironment::Homologation,
         TEST_CNPJ,
         "SP",
+        2,
         "APP-1.0",
         &itens,
         None,
@@ -1950,11 +1951,12 @@ fn rtc_sol_aprop_cred_presumido_structure() {
     assert!(xml.contains("<cOrgaoAutor>35</cOrgaoAutor>"));
     assert!(xml.contains("<tpAutor>2</tpAutor>"));
     assert!(xml.contains("<verAplic>APP-1.0</verAplic>"));
-    assert!(xml.contains("<gCredPres nItem=\"1\">"));
-    assert!(xml.contains("<vBC>1000.00</vBC>"));
-    assert!(xml.contains("<gIBS><cCredPres>001</cCredPres><pCredPres>0.0525</pCredPres><vCredPres>52.50</vCredPres></gIBS>"));
-    assert!(xml.contains("<gCBS><cCredPres>002</cCredPres><pCredPres>0.0312</pCredPres><vCredPres>31.20</vCredPres></gCBS>"));
-    assert!(xml.contains("</gCredPres>"));
+    assert!(xml.contains(concat!(
+        "<gCredPresOper nItem=\"1\"><vBCCredPres>1000.00</vBCCredPres><cCredPres>01</cCredPres>",
+        "<gIBSCredPres><pCredPres>0.0525</pCredPres><vCredPres>52.50</vCredPres></gIBSCredPres>",
+        "<gCBSCredPres><pCredPres>0.0312</pCredPres><vCredPres>31.20</vCredPres></gCBSCredPres>",
+        "</gCredPresOper>"
+    )));
 }
 
 // ── RTC: build_rtc_destino_consumo_pessoal (lines 1957-1996) ────

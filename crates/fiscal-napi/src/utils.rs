@@ -1678,6 +1678,10 @@ pub fn build_cancel_insucesso_entrega_request(
 }
 
 /// Build RTC event: Informação de pagamento integral (tpEvento=112110).
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Preserva a API JavaScript posicional existente"
+)]
 #[napi]
 pub fn build_rtc_info_pagto_integral(
     access_key: String,
@@ -1685,6 +1689,7 @@ pub fn build_rtc_info_pagto_integral(
     environment: String,
     tax_id: String,
     c_uf: String,
+    tp_autor: u32,
     ver_aplic: String,
     org_code_override: Option<String>,
 ) -> napi::Result<String> {
@@ -1696,10 +1701,39 @@ pub fn build_rtc_info_pagto_integral(
             sefaz_environment,
             &tax_id,
             &c_uf,
+            tp_autor as u8,
             &ver_aplic,
             org_code_override.as_deref(),
         ),
     )
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Mesma forma posicional dos demais eventos"
+)]
+#[napi]
+pub fn build_rtc_aceite_credito(
+    access_key: String,
+    seq: u32,
+    environment: String,
+    tax_id: String,
+    c_uf: String,
+    ver_aplic: String,
+    ind_aceitacao: u32,
+    org_code_override: Option<String>,
+) -> napi::Result<String> {
+    let sefaz_environment = parse_sefaz_environment(&environment)?;
+    Ok(fiscal_sefaz::request_builders::build_rtc_aceite_credito(
+        &access_key,
+        seq,
+        sefaz_environment,
+        &tax_id,
+        &c_uf,
+        &ver_aplic,
+        ind_aceitacao as u8,
+        org_code_override.as_deref(),
+    ))
 }
 
 #[allow(

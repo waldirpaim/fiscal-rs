@@ -998,6 +998,10 @@ impl SefazClient {
         to_json(&resp)
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Preserva a API JavaScript posicional existente"
+    )]
     #[napi(ts_return_type = "Promise<Record<string, unknown>>")]
     pub async fn rtc_info_pagto_integral(
         &self,
@@ -1006,6 +1010,7 @@ impl SefazClient {
         access_key: String,
         seq: u32,
         tax_id: String,
+        tp_autor: u32,
         ver_aplic: String,
     ) -> napi::Result<serde_json::Value> {
         let sefaz_environment = parse_sefaz_environment(&environment)?;
@@ -1017,6 +1022,7 @@ impl SefazClient {
                 &access_key,
                 seq,
                 &tax_id,
+                tp_autor as u8,
                 &ver_aplic,
             )
             .await
@@ -1043,6 +1049,38 @@ impl SefazClient {
         let resp = self
             .inner
             .rtc_aceite_debito(
+                &uf,
+                sefaz_environment,
+                &access_key,
+                seq,
+                &tax_id,
+                &ver_aplic,
+                ind_aceitacao as u8,
+            )
+            .await
+            .map_err(to_napi)?;
+        to_json(&resp)
+    }
+
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Preserva a API JavaScript posicional existente"
+    )]
+    #[napi(ts_return_type = "Promise<Record<string, unknown>>")]
+    pub async fn rtc_aceite_credito(
+        &self,
+        uf: String,
+        environment: String,
+        access_key: String,
+        seq: u32,
+        tax_id: String,
+        ver_aplic: String,
+        ind_aceitacao: u32,
+    ) -> napi::Result<serde_json::Value> {
+        let sefaz_environment = parse_sefaz_environment(&environment)?;
+        let resp = self
+            .inner
+            .rtc_aceite_credito(
                 &uf,
                 sefaz_environment,
                 &access_key,

@@ -57,12 +57,16 @@ pub mod event_types {
     pub const RTC_SOL_APROP_CRED_PRESUMIDO: u32 = 211110;
     /// Destinação consumo pessoal, code `211120`.
     pub const RTC_DESTINO_CONSUMO_PESSOAL: u32 = 211120;
+    /// Crédito de CBS em devolução de venda anterior a 2027, code `211122`.
+    pub const RTC_APROPRIACAO_CRED_CBS_DEVOLUCAO: u32 = 211122;
     /// Perecimento/roubo transporte adquirente, code `211124`.
     pub const RTC_ROUBO_PERDA_ADQUIRENTE: u32 = 211124;
     /// Aceite débito apuração, code `211128`.
     pub const RTC_ACEITE_DEBITO: u32 = 211128;
     /// Imobilização de item, code `211130`.
     pub const RTC_IMOBILIZACAO_ITEM: u32 = 211130;
+    /// Aceite de crédito na apuração (nota de débito), code `211134`.
+    pub const RTC_ACEITE_CREDITO: u32 = 211134;
     /// Apropriação crédito combustível, code `211140`.
     pub const RTC_APROPRIACAO_CREDITO_COMB: u32 = 211140;
     /// Apropriação crédito bens/serviços, code `211150`.
@@ -106,11 +110,15 @@ pub(super) fn event_description(event_type: u32) -> &'static str {
         112150 => "Atualização da Data de Previsão de Entrega",
         211110 => "Solicitação de Apropriação de crédito presumido",
         211120 => "Destinação de item para consumo pessoal",
+        211122 => {
+            "Solicitação de Apropriação de Crédito de CBS relativo a bens recebidos em devolução de vendas anteriores a janeiro/2027"
+        }
         211124 => {
             "Perecimento, perda, roubo ou furto durante o transporte contratado pelo adquirente"
         }
         211128 => "Aceite de débito na apuração por emissão de nota de crédito",
         211130 => "Imobilização de Item",
+        211134 => "Aceite de crédito na apuração por emissão de nota de débito",
         211140 => "Solicitação de Apropriação de Crédito de Combustível",
         211150 => {
             "Solicitação de Apropriação de Crédito para bens e serviços que dependem de atividade do adquirente"
