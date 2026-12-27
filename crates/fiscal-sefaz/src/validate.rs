@@ -37,6 +37,7 @@
 //! ```
 
 use fiscal_core::FiscalError;
+use fiscal_core::newtypes::is_valid_access_key_format;
 use fiscal_core::xml_utils::extract_xml_tag_value;
 
 /// Check whether a string is well-formed XML.
@@ -199,9 +200,9 @@ pub fn validate_nfe_xml(xml: &str, version: &str) -> Result<(), FiscalError> {
         let after_id = &xml[id_start + 7..]; // skip `Id="NFe`
         if let Some(quote_end) = after_id.find('"') {
             let key = &after_id[..quote_end];
-            if key.len() != 44 || !key.chars().all(|c| c.is_ascii_digit()) {
+            if !is_valid_access_key_format(key) {
                 errors.push(format!(
-                    "Chave de acesso inválida: esperado 44 dígitos, encontrado '{key}'"
+                    "Chave de acesso inválida: esperado 44 caracteres (dígitos, salvo o CNPJ), encontrado '{key}'"
                 ));
             }
         }
@@ -408,7 +409,7 @@ fn extract_access_key(xml: &str) -> Option<String> {
     let after_id = &xml[id_start + 7..]; // skip `Id="NFe`
     let quote_end = after_id.find('"')?;
     let key = &after_id[..quote_end];
-    if key.len() == 44 && key.chars().all(|c| c.is_ascii_digit()) {
+    if is_valid_access_key_format(key) {
         Some(key.to_string())
     } else {
         None

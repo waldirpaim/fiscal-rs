@@ -9,6 +9,19 @@ use crate::state_codes::get_state_by_code;
 
 // ── Access key ──────────────────────────────────────────────────────────────
 
+/// Whether `key` has the format of a DF-e access key (XSD `TChNFe`):
+/// `[0-9]{6}[0-9A-Z]{12}[0-9]{26}`.
+///
+/// Positions 7 to 18 are the CNPJ root and branch, alphanumeric since
+/// NT 2025.001. The check digit is not verified.
+pub fn is_valid_access_key_format(key: &str) -> bool {
+    key.len() == 44
+        && key
+            .bytes()
+            .enumerate()
+            .all(|(i, b)| b.is_ascii_digit() || ((6..18).contains(&i) && b.is_ascii_uppercase()))
+}
+
 /// Validated 44-digit NF-e / NFC-e access key.
 ///
 /// Layout:
@@ -22,16 +35,17 @@ use crate::state_codes::get_state_by_code;
 pub struct AccessKey(pub String);
 
 impl AccessKey {
-    /// Create a new `AccessKey`, validating that it is exactly 44 ASCII digits.
+    /// Create a new `AccessKey`, validating its format (see
+    /// [`is_valid_access_key_format`]).
     ///
     /// # Errors
     ///
-    /// Returns [`FiscalError::InvalidTaxData`] if the key is not exactly
-    /// 44 ASCII digits.
+    /// Returns [`FiscalError::InvalidTaxData`] if the key does not have the
+    /// 44-character format.
     pub fn new(key: &str) -> Result<Self, FiscalError> {
-        if key.len() != 44 || !key.bytes().all(|b| b.is_ascii_digit()) {
+        if !is_valid_access_key_format(key) {
             return Err(FiscalError::InvalidTaxData(format!(
-                "Access key must be exactly 44 digits, got \"{}\"",
+                "Access key must have 44 characters (digits, except the CNPJ in positions 7 to 18), got \"{}\"",
                 key
             )));
         }
@@ -170,5 +184,27 @@ mod tests {
         let key = "43250304123456789012550010000000011000000010";
         let ak = AccessKey::new(key).unwrap();
         assert!(ak.validate_uf("SP").is_err());
+    }
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::is_valid_access_key_format;
+
+    #[test]
+    fn letters_only_in_the_cnpj_root_and_branch() {
+        assert!(is_valid_access_key_format(
+            "51261112ABC345000199550010000000011123456789"
+        ));
+        // Minúscula, letra na UF e letra depois do CNPJ.
+        assert!(!is_valid_access_key_format(
+            "51261112abc345000199550010000000011123456789"
+        ));
+        assert!(!is_valid_access_key_format(
+            "A1261112ABC345000199550010000000011123456789"
+        ));
+        assert!(!is_valid_access_key_format(
+            "51261112ABC345000199A5001000000001112345678"
+        ));
     }
 }

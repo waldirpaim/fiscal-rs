@@ -1,4 +1,5 @@
 use fiscal_core::constants::{NFE_NAMESPACE, NFE_VERSION};
+use fiscal_core::newtypes::is_valid_access_key_format;
 use fiscal_core::state_codes::get_state_code;
 use fiscal_core::types::SefazEnvironment;
 use fiscal_core::xml_utils::escape_xml;
@@ -260,7 +261,7 @@ pub fn build_dist_dfe_request(
     let tax_id_tag = tax_id_xml_tag(tax_id);
 
     let query_tag = if let Some(ch_nfe) = access_key {
-        if ch_nfe.len() == 44 && ch_nfe.chars().all(|c| c.is_ascii_digit()) {
+        if is_valid_access_key_format(ch_nfe) {
             format!("<consChNFe><chNFe>{ch_nfe}</chNFe></consChNFe>")
         } else {
             // Treat as specific NSU

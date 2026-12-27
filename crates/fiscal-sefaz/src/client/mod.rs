@@ -46,7 +46,7 @@ use fiscal_core::types::SefazEnvironment;
 use crate::request_builders;
 use crate::services::SefazService;
 use crate::soap;
-use crate::urls::{get_an_url, get_sefaz_url_for_model};
+use crate::urls::{get_an_url, get_sefaz_url_for_model, get_svrs_url};
 
 /// Default timeout for connecting to a SEFAZ endpoint.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -55,12 +55,6 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 ///
 /// SEFAZ authorization can be slow; 90 s accommodates peak-hour latency.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
-
-/// NT 2024.002 / NT 2025.002: when sending conciliação or RTC events via SVRS,
-/// `cOrgao` must be set to 92 instead of deriving from the access key.
-fn svrs_org_override(uf: &str) -> Option<&'static str> {
-    if uf == "SVRS" { Some("92") } else { None }
-}
 
 /// Async SEFAZ web service client with mTLS authentication.
 ///
@@ -445,6 +439,20 @@ impl SefazClient {
         }
 
         Ok(body)
+    }
+
+    /// Send a request to SVRS. The endpoint is always SVRS; `issuer_uf` is
+    /// only checked as a valid state while the SOAP envelope is built.
+    async fn send_svrs(
+        &self,
+        service: SefazService,
+        issuer_uf: &str,
+        environment: SefazEnvironment,
+        request_xml: &str,
+    ) -> Result<String, FiscalError> {
+        let url = get_svrs_url(environment, service.url_key())?;
+        self.send_to_url(service, &url, issuer_uf, request_xml)
+            .await
     }
 
     /// Send a request to the Ambiente Nacional (AN) endpoint.

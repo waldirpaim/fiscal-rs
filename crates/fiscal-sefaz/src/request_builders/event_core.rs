@@ -116,10 +116,10 @@ pub(super) fn event_description(event_type: u32) -> &'static str {
             "Solicitação de Apropriação de Crédito para bens e serviços que dependem de atividade do adquirente"
         }
         212110 => {
-            "Manifestação sobre Pedido de Transferência de Crédito de IBS em Operação de Sucessão"
+            "Manifestação sobre Pedido de Transferência de Crédito de IBS em Operações de Sucessão"
         }
         212120 => {
-            "Manifestação sobre Pedido de Transferência de Crédito de CBS em Operação de Sucessão"
+            "Manifestação sobre Pedido de Transferência de Crédito de CBS em Operações de Sucessão"
         }
         _ => "",
     }
