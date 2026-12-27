@@ -617,14 +617,9 @@ impl SefazClient {
         seq: u32,
         tax_id: &str,
     ) -> Result<CancellationResponse, FiscalError> {
-        // NT 2024.002: model 55 uses SVRS, model 65 uses state endpoint
-        let effective_uf = if model == 55 { "SVRS" } else { uf };
-        // NT 2024.002 / NT 2025.002: cOrgao=92 when sending via SVRS
-        let org_override = if effective_uf == "SVRS" {
-            Some("92")
-        } else {
-            None
-        };
+        // NT 2024.002: model 55 goes to SVRS with cOrgao=92; model 65 goes to
+        // the state's NFC-e endpoint, with the cOrgao of the access key.
+        let org_override = (model == 55).then_some("92");
         let request_xml = request_builders::build_conciliacao_request(
             access_key,
             ver_aplic,
@@ -637,14 +632,19 @@ impl SefazClient {
             org_override,
         );
         let signed_xml = self.sign_event(&request_xml)?;
-        let raw = self
-            .send(
+        let raw = if model == 55 {
+            self.send_svrs(SefazService::RecepcaoEvento, uf, environment, &signed_xml)
+                .await?
+        } else {
+            self.send_model(
                 SefazService::RecepcaoEvento,
-                effective_uf,
+                uf,
                 environment,
                 &signed_xml,
+                model,
             )
-            .await?;
+            .await?
+        };
         let mut resp = response_parsers::parse_cancellation_response(&raw)?;
         resp.signed_event_xml = signed_xml;
         resp.raw_response = raw;

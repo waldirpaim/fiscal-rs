@@ -6,6 +6,9 @@ use super::helpers::build_event_xml_with_org;
 
 // ── Internal helpers ────────────────────────────────────────────────────────
 
+/// `cOrgao` of the events authorized by SVRS (NT 2026.011, §2.1).
+const SVRS_ORG_CODE: &str = "92";
+
 // ── RTC (Reforma Tributária Complementar) event builders ────────────────────
 
 /// Item data for RTC events that list per-item IBS/CBS values.
@@ -124,7 +127,7 @@ pub fn build_rtc_info_pagto_integral(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -179,7 +182,7 @@ pub fn build_rtc_sol_aprop_cred_presumido(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -226,7 +229,7 @@ pub fn build_rtc_destino_consumo_pessoal(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -258,7 +261,7 @@ pub fn build_rtc_aceite_debito(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -301,7 +304,7 @@ pub fn build_rtc_imobilizacao_item(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -344,7 +347,7 @@ pub fn build_rtc_apropriacao_credito_comb(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -383,7 +386,7 @@ pub fn build_rtc_apropriacao_credito_bens(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -415,7 +418,7 @@ pub fn build_rtc_manif_transf_cred_ibs(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -447,7 +450,7 @@ pub fn build_rtc_manif_transf_cred_cbs(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -480,7 +483,12 @@ pub fn build_rtc_cancela_evento(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(if tp_evento_aut == "211122" {
+            // Ambiente Nacional (NT 2026.011, regra P23-20).
+            "91"
+        } else {
+            SVRS_ORG_CODE
+        })),
     )
 }
 
@@ -523,7 +531,7 @@ pub fn build_rtc_importacao_zfm(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -566,7 +574,7 @@ pub fn build_rtc_roubo_perda_adquirente(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -612,7 +620,7 @@ pub fn build_rtc_roubo_perda_fornecedor(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -655,7 +663,7 @@ pub fn build_rtc_fornecimento_nao_realizado(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }
 
@@ -687,6 +695,6 @@ pub fn build_rtc_atualizacao_data_entrega(
         tax_id,
         environment,
         &additional,
-        org_code_override,
+        org_code_override.or(Some(SVRS_ORG_CODE)),
     )
 }

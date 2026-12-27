@@ -255,3 +255,112 @@ async fn manifest_batch_returns_the_signed_events_and_the_raw_response() {
     );
     assert_eq!(response.raw_response, MANIFEST_RESPONSE);
 }
+
+/// Chave sintética de MT (NF-e), com CNPJ numérico.
+const MT_KEY: &str = "51261111222333000181550010000007801000001237";
+
+#[tokio::test]
+async fn rtc_events_go_to_svrs_with_org_92_and_return_the_signed_xml() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    for (environment, host) in [
+        (
+            SefazEnvironment::Homologation,
+            "nfe-homologacao.svrs.rs.gov.br",
+        ),
+        (SefazEnvironment::Production, "nfe.svrs.rs.gov.br"),
+    ] {
+        let response = client
+            .rtc_info_pagto_integral("MT", environment, MT_KEY, 1, "11222333000181", "teste")
+            .await
+            .unwrap();
+        let (url, envelope) = captured_request(&client);
+        assert_eq!(
+            url,
+            format!("https://{host}/ws/recepcaoevento/recepcaoevento4.asmx")
+        );
+        assert!(envelope.contains("<cOrgao>92</cOrgao>"), "{envelope}");
+        assert!(
+            envelope.contains("<cOrgaoAutor>51</cOrgaoAutor>"),
+            "{envelope}"
+        );
+        assert!(response.signed_event_xml.contains("<Signature"));
+        assert!(envelope.contains(&response.signed_event_xml));
+        assert_eq!(response.raw_response, CANCEL_RESPONSE);
+    }
+}
+
+#[tokio::test]
+async fn rtc_cancel_of_211122_goes_to_the_national_environment() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    for (event, org, host) in [
+        ("211122", "91", "nfe.fazenda.gov.br"),
+        ("112150", "92", "nfe.svrs.rs.gov.br"),
+    ] {
+        let response = client
+            .rtc_cancela_evento(
+                "MT",
+                SefazEnvironment::Production,
+                MT_KEY,
+                1,
+                "11222333000181",
+                "teste",
+                event,
+                "151260000000001",
+            )
+            .await
+            .unwrap();
+        let (url, envelope) = captured_request(&client);
+        assert!(url.contains(host), "{url}");
+        assert!(envelope.contains(&format!("<cOrgao>{org}</cOrgao>")));
+        assert!(response.signed_event_xml.contains("<Signature"));
+    }
+}
+
+#[tokio::test]
+async fn conciliacao_routes_by_model() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    for (model, uf, key, host, org) in [
+        (55, "MT", MT_KEY, "nfe.svrs.rs.gov.br", "92"),
+        (65, "PR", NFCE_ACCESS_KEY, "nfce.sefa.pr.gov.br", "41"),
+    ] {
+        client
+            .conciliacao(
+                uf,
+                SefazEnvironment::Production,
+                model,
+                key,
+                "teste",
+                &[],
+                true,
+                Some("151260000000001"),
+                1,
+                "11222333000181",
+            )
+            .await
+            .unwrap();
+        let (url, envelope) = captured_request(&client);
+        assert!(url.contains(host), "{url}");
+        assert!(envelope.contains(&format!("<cOrgao>{org}</cOrgao>")));
+    }
+}
+
+#[tokio::test]
+async fn delivery_events_return_the_signed_xml() {
+    let client = nfce_client(CANCEL_RESPONSE);
+    let response = client
+        .cancel_comprovante_entrega(
+            SefazEnvironment::Homologation,
+            MT_KEY,
+            "teste",
+            "151260000000001",
+            "MT",
+            1,
+            "11222333000181",
+        )
+        .await
+        .unwrap();
+    let (_, envelope) = captured_request(&client);
+    assert!(response.signed_event_xml.contains("<Signature"));
+    assert!(envelope.contains(&response.signed_event_xml));
+    assert_eq!(response.raw_response, CANCEL_RESPONSE);
+}

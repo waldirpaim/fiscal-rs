@@ -202,6 +202,23 @@ pub fn get_an_url(environment: SefazEnvironment, service: &str) -> Result<String
         .ok_or_else(|| FiscalError::XmlGeneration(format!("Service '{service}' not found for AN")))
 }
 
+/// Get the SVRS (SEFAZ Virtual do Rio Grande do Sul) NF-e service URL.
+///
+/// Some events are authorized by SVRS whatever the issuer's state: the Reforma
+/// Tributária events (NT 2026.011, §2.1) and the conciliação financeira of
+/// model 55 (NT 2024.002).
+///
+/// # Errors
+///
+/// Returns [`FiscalError::XmlGeneration`] if the service name is unknown.
+pub fn get_svrs_url(environment: SefazEnvironment, service: &str) -> Result<String, FiscalError> {
+    SVRS.get_url(service, environment)
+        .map(|s| s.to_string())
+        .ok_or_else(|| {
+            FiscalError::XmlGeneration(format!("Service '{service}' not found for SVRS"))
+        })
+}
+
 /// Get the NFC-e authorizer for a given state (model 65).
 /// AM, GO, MG, MS, MT, PR, RS, SP have their own NFC-e endpoints;
 /// all others use SVRS NFC-e.

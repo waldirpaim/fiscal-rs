@@ -7,15 +7,17 @@ use crate::request_builders::{self, RtcCredPresItem, RtcItem};
 use crate::response_parsers::{self, CancellationResponse};
 use crate::services::SefazService;
 
-use super::{SefazClient, svrs_org_override};
+use super::SefazClient;
 
 impl SefazClient {
     // ── RTC (Reforma Tributaria) typed convenience methods ──────────────
 
-    /// Send an RTC event via SVRS RecepcaoEvento.
+    /// Send an RTC event via SVRS RecepcaoEvento (NT 2026.011, §2.1).
     ///
-    /// The built `<infEvento>` is signed before transmit — SEFAZ rejects
-    /// unsigned events.
+    /// `uf` is the author's state: it goes in `<cOrgaoAutor>` and in the SOAP
+    /// envelope, never selecting the endpoint. The built `<infEvento>` is
+    /// signed before transmit, and the signed XML is returned for the
+    /// `procEventoNFe`.
     async fn send_rtc_event(
         &self,
         uf: &str,
@@ -24,9 +26,9 @@ impl SefazClient {
     ) -> Result<CancellationResponse, FiscalError> {
         let signed_xml = self.sign_event(request_xml)?;
         let raw = self
-            .send(SefazService::RecepcaoEvento, uf, environment, &signed_xml)
+            .send_svrs(SefazService::RecepcaoEvento, uf, environment, &signed_xml)
             .await?;
-        response_parsers::parse_cancellation_response(&raw)
+        rtc_response(signed_xml, raw)
     }
 
     /// RTC: Informacao de pagamento integral (tpEvento=112110).
@@ -40,7 +42,6 @@ impl SefazClient {
         tax_id: &str,
         ver_aplic: &str,
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_info_pagto_integral(
             access_key,
             seq,
@@ -48,7 +49,7 @@ impl SefazClient {
             tax_id,
             uf,
             ver_aplic,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -65,7 +66,6 @@ impl SefazClient {
         ver_aplic: &str,
         ind_aceitacao: u8,
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_aceite_debito(
             access_key,
             seq,
@@ -74,7 +74,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             ind_aceitacao,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -91,7 +91,6 @@ impl SefazClient {
         ver_aplic: &str,
         ind_aceitacao: u8,
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_manif_transf_cred_ibs(
             access_key,
             seq,
@@ -100,7 +99,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             ind_aceitacao,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -117,7 +116,6 @@ impl SefazClient {
         ver_aplic: &str,
         ind_aceitacao: u8,
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_manif_transf_cred_cbs(
             access_key,
             seq,
@@ -126,7 +124,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             ind_aceitacao,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -144,7 +142,6 @@ impl SefazClient {
         tp_evento_aut: &str,
         n_prot_evento: &str,
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_cancela_evento(
             access_key,
             seq,
@@ -154,8 +151,17 @@ impl SefazClient {
             ver_aplic,
             tp_evento_aut,
             n_prot_evento,
-            org,
+            None,
         );
+        // O cancelamento do 211122 vai ao Ambiente Nacional, como o próprio
+        // evento (NT 2026.011, regras P23-20 e P23-30).
+        if tp_evento_aut == "211122" {
+            let signed_xml = self.sign_event(&xml)?;
+            let raw = self
+                .send_an(SefazService::RecepcaoEvento, environment, &signed_xml)
+                .await?;
+            return rtc_response(signed_xml, raw);
+        }
         self.send_rtc_event(uf, environment, &xml).await
     }
 
@@ -171,7 +177,6 @@ impl SefazClient {
         ver_aplic: &str,
         data_prevista: &str,
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_atualizacao_data_entrega(
             access_key,
             seq,
@@ -180,7 +185,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             data_prevista,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -197,7 +202,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_importacao_zfm(
             access_key,
             seq,
@@ -206,7 +210,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -223,7 +227,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_roubo_perda_fornecedor(
             access_key,
             seq,
@@ -232,7 +235,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -249,7 +252,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_fornecimento_nao_realizado(
             access_key,
             seq,
@@ -258,7 +260,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -275,7 +277,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcCredPresItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_sol_aprop_cred_presumido(
             access_key,
             seq,
@@ -284,7 +285,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -302,7 +303,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_destino_consumo_pessoal(
             access_key,
             seq,
@@ -312,7 +312,7 @@ impl SefazClient {
             tp_autor,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -329,7 +329,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_roubo_perda_adquirente(
             access_key,
             seq,
@@ -338,7 +337,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -355,7 +354,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_imobilizacao_item(
             access_key,
             seq,
@@ -364,7 +362,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -381,7 +379,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_apropriacao_credito_comb(
             access_key,
             seq,
@@ -390,7 +387,7 @@ impl SefazClient {
             uf,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
@@ -407,7 +404,6 @@ impl SefazClient {
         ver_aplic: &str,
         itens: &[RtcItem],
     ) -> Result<CancellationResponse, FiscalError> {
-        let org = svrs_org_override(uf);
         let xml = request_builders::build_rtc_apropriacao_credito_bens(
             access_key,
             seq,
@@ -416,8 +412,16 @@ impl SefazClient {
             uf,
             ver_aplic,
             itens,
-            org,
+            None,
         );
         self.send_rtc_event(uf, environment, &xml).await
     }
+}
+
+/// Parse the SEFAZ answer and keep the signed event and the raw response.
+fn rtc_response(signed_xml: String, raw: String) -> Result<CancellationResponse, FiscalError> {
+    let mut resp = response_parsers::parse_cancellation_response(&raw)?;
+    resp.signed_event_xml = signed_xml;
+    resp.raw_response = raw;
+    Ok(resp)
 }

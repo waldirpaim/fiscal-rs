@@ -14,7 +14,7 @@ mod tax_id;
 #[cfg(test)]
 mod tests;
 
-pub use access_key::AccessKey;
+pub use access_key::{AccessKey, is_valid_access_key_format};
 pub use monetary::{Cents, Rate, Rate4};
 pub use product_codes::{Cfop, Gtin, Ncm};
 pub use state::{IbgeCode, StateCode};

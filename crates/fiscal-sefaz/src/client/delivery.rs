@@ -63,7 +63,10 @@ impl SefazClient {
         let raw = self
             .send_an(SefazService::RecepcaoEvento, environment, &signed_xml)
             .await?;
-        response_parsers::parse_cancellation_response(&raw)
+        let mut resp = response_parsers::parse_cancellation_response(&raw)?;
+        resp.signed_event_xml = signed_xml;
+        resp.raw_response = raw;
+        Ok(resp)
     }
 
     /// Register a delivery receipt for an NF-e (`RecepcaoEvento4`,
@@ -111,7 +114,10 @@ impl SefazClient {
         let raw = self
             .send_an(SefazService::RecepcaoEvento, environment, &signed_xml)
             .await?;
-        response_parsers::parse_cancellation_response(&raw)
+        let mut resp = response_parsers::parse_cancellation_response(&raw)?;
+        resp.signed_event_xml = signed_xml;
+        resp.raw_response = raw;
+        Ok(resp)
     }
 
     /// Cancel a delivery receipt event (`RecepcaoEvento4`,
@@ -147,7 +153,10 @@ impl SefazClient {
         let raw = self
             .send_an(SefazService::RecepcaoEvento, environment, &signed_xml)
             .await?;
-        response_parsers::parse_cancellation_response(&raw)
+        let mut resp = response_parsers::parse_cancellation_response(&raw)?;
+        resp.signed_event_xml = signed_xml;
+        resp.raw_response = raw;
+        Ok(resp)
     }
 
     /// Register a delivery failure event (`RecepcaoEvento4`,
@@ -197,7 +206,10 @@ impl SefazClient {
         let raw = self
             .send_an(SefazService::RecepcaoEvento, environment, &signed_xml)
             .await?;
-        response_parsers::parse_cancellation_response(&raw)
+        let mut resp = response_parsers::parse_cancellation_response(&raw)?;
+        resp.signed_event_xml = signed_xml;
+        resp.raw_response = raw;
+        Ok(resp)
     }
 
     /// Cancel a delivery failure event (`RecepcaoEvento4`,
@@ -233,7 +245,10 @@ impl SefazClient {
         let raw = self
             .send_an(SefazService::RecepcaoEvento, environment, &signed_xml)
             .await?;
-        response_parsers::parse_cancellation_response(&raw)
+        let mut resp = response_parsers::parse_cancellation_response(&raw)?;
+        resp.signed_event_xml = signed_xml;
+        resp.raw_response = raw;
+        Ok(resp)
     }
 
     /// Submit a pedido de prorrogacao ICMS event (`RecepcaoEvento4`,
@@ -282,7 +297,10 @@ impl SefazClient {
         let raw = self
             .send(SefazService::RecepcaoEvento, uf, environment, &signed_xml)
             .await?;
-        response_parsers::parse_cancellation_response(&raw)
+        let mut resp = response_parsers::parse_cancellation_response(&raw)?;
+        resp.signed_event_xml = signed_xml;
+        resp.raw_response = raw;
+        Ok(resp)
     }
 
     /// Cancel a pedido de prorrogacao ICMS event (`RecepcaoEvento4`,
@@ -327,6 +345,9 @@ impl SefazClient {
         let raw = self
             .send(SefazService::RecepcaoEvento, uf, environment, &signed_xml)
             .await?;
-        response_parsers::parse_cancellation_response(&raw)
+        let mut resp = response_parsers::parse_cancellation_response(&raw)?;
+        resp.signed_event_xml = signed_xml;
+        resp.raw_response = raw;
+        Ok(resp)
     }
 }

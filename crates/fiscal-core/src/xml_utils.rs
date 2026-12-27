@@ -431,7 +431,7 @@ pub fn validate_xml(xml: &str) -> Result<(), crate::FiscalError> {
         let after_id = &xml[id_start + 7..];
         if let Some(quote_end) = after_id.find('"') {
             let key = &after_id[..quote_end];
-            if key.len() != 44 || !key.chars().all(|c| c.is_ascii_digit()) {
+            if !crate::newtypes::is_valid_access_key_format(key) {
                 errors.push(format!(
                     "Chave de acesso inválida: esperado 44 dígitos, encontrado '{key}'"
                 ));

@@ -1,4 +1,5 @@
 use fiscal_core::constants::NFE_NAMESPACE;
+use fiscal_core::newtypes::is_valid_access_key_format;
 use fiscal_core::types::SefazEnvironment;
 
 use super::event_core::{build_event_id, event_description};
@@ -122,7 +123,7 @@ pub(super) fn build_event_xml_with_org(
     )
 }
 
-/// Validate that an access key is exactly 44 numeric digits.
+/// Validate the format of an access key (`[0-9]{6}[0-9A-Z]{12}[0-9]{26}`).
 pub(super) fn validate_access_key(access_key: &str) {
     assert!(!access_key.is_empty(), "Access key is required");
     assert!(
@@ -131,8 +132,8 @@ pub(super) fn validate_access_key(access_key: &str) {
         access_key.len()
     );
     assert!(
-        access_key.chars().all(|c| c.is_ascii_digit()),
-        "Invalid access key: must contain only digits"
+        is_valid_access_key_format(access_key),
+        "Invalid access key: must contain only digits, except the CNPJ in positions 7 to 18"
     );
 }
 

@@ -1492,11 +1492,11 @@ fn event_description_rtc_events() {
     );
     assert_eq!(
         event_description(event_types::RTC_MANIF_TRANSF_CRED_IBS),
-        "Manifestação sobre Pedido de Transferência de Crédito de IBS em Operação de Sucessão"
+        "Manifestação sobre Pedido de Transferência de Crédito de IBS em Operações de Sucessão"
     );
     assert_eq!(
         event_description(event_types::RTC_MANIF_TRANSF_CRED_CBS),
-        "Manifestação sobre Pedido de Transferência de Crédito de CBS em Operação de Sucessão"
+        "Manifestação sobre Pedido de Transferência de Crédito de CBS em Operações de Sucessão"
     );
 }
 
@@ -2140,7 +2140,7 @@ fn rtc_manif_transf_cred_ibs_structure() {
         None,
     );
     assert!(xml.contains("<tpEvento>212110</tpEvento>"));
-    assert!(xml.contains("<descEvento>Manifestação sobre Pedido de Transferência de Crédito de IBS em Operação de Sucessão</descEvento>"));
+    assert!(xml.contains("<descEvento>Manifestação sobre Pedido de Transferência de Crédito de IBS em Operações de Sucessão</descEvento>"));
     assert!(xml.contains("<cOrgaoAutor>35</cOrgaoAutor>"));
     assert!(xml.contains("<tpAutor>8</tpAutor>"));
     assert!(xml.contains("<verAplic>APP-1.0</verAplic>"));
@@ -2162,7 +2162,7 @@ fn rtc_manif_transf_cred_cbs_structure() {
         None,
     );
     assert!(xml.contains("<tpEvento>212120</tpEvento>"));
-    assert!(xml.contains("<descEvento>Manifestação sobre Pedido de Transferência de Crédito de CBS em Operação de Sucessão</descEvento>"));
+    assert!(xml.contains("<descEvento>Manifestação sobre Pedido de Transferência de Crédito de CBS em Operações de Sucessão</descEvento>"));
     assert!(xml.contains("<cOrgaoAutor>35</cOrgaoAutor>"));
     assert!(xml.contains("<tpAutor>8</tpAutor>"));
     assert!(xml.contains("<verAplic>APP-1.0</verAplic>"));
@@ -2411,4 +2411,31 @@ fn batch_request_accepts_exactly_50() {
     let xmls: Vec<&str> = (0..50).map(|_| "<NFe>x</NFe>").collect();
     let result = build_autorizacao_batch_request(&xmls, "1", 0);
     assert!(result.is_ok());
+}
+
+#[test]
+fn access_key_with_alphanumeric_cnpj_is_accepted() {
+    let key = "51261112ABC345000199550010000000011123456789";
+    let consulta = build_consulta_request(key, SefazEnvironment::Homologation);
+    assert!(
+        consulta.contains(&format!("<chNFe>{key}</chNFe>")),
+        "{consulta}"
+    );
+    let dist = build_dist_dfe_request(
+        "MT",
+        "12ABC345000199",
+        None,
+        Some(key),
+        SefazEnvironment::Homologation,
+    );
+    assert!(dist.contains("<consChNFe>"), "{dist}");
+}
+
+#[test]
+#[should_panic(expected = "Invalid access key")]
+fn access_key_with_letters_outside_the_cnpj_is_rejected() {
+    build_consulta_request(
+        "5126111222333000018155001000000001112345678A",
+        SefazEnvironment::Homologation,
+    );
 }
