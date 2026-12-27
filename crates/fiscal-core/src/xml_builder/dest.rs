@@ -1,6 +1,7 @@
 //! Build the `<dest>` (recipient) group of the NF-e XML.
 
 use super::tax_id::TaxId;
+use crate::newtypes::is_valid_cnpj_format;
 use crate::types::{InvoiceBuildData, InvoiceModel, SefazEnvironment};
 use crate::xml_utils::{TagContent, tag};
 
@@ -17,10 +18,16 @@ pub(crate) fn build_dest(data: &InvoiceBuildData) -> Option<String> {
     let iss = &data.issuer;
     let uf = r.state_code.as_deref().unwrap_or(&iss.state_code);
 
-    // Tax ID: CNPJ (14 digits), CPF (11 digits), or idEstrangeiro
+    // Tax ID: CNPJ (14 characters), CPF (11 digits), or idEstrangeiro
     let tid = TaxId::new(&r.tax_id);
-    let is_foreign = !r.tax_id.chars().all(|c| c.is_ascii_digit())
-        || (r.tax_id.len() != 11 && r.tax_id.len() != 14);
+    // An alphanumeric CNPJ (NT 2025.001) looks like some foreign IDs, so with
+    // letters it only counts as CNPJ when the recipient is not abroad.
+    let numeric = r.tax_id.chars().all(|c| c.is_ascii_digit());
+    let abroad = r.state_code.as_deref() == Some("EX")
+        || r.country_code.as_deref().is_some_and(|c| c != "1058");
+    let is_cpf = numeric && r.tax_id.len() == 11;
+    let is_cnpj = is_valid_cnpj_format(&r.tax_id) && (numeric || !abroad);
+    let is_foreign = !is_cpf && !is_cnpj;
 
     let mut children = Vec::new();
 

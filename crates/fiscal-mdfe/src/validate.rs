@@ -7,6 +7,7 @@
 //! that catch the same classes of error before transmission.
 
 use fiscal_core::FiscalError;
+use fiscal_core::newtypes::is_valid_access_key_format;
 use fiscal_core::xml_utils::extract_xml_tag_value;
 
 use crate::{MDFE_NAMESPACE, MDFE_VERSION};
@@ -136,7 +137,7 @@ pub fn validate_mdfe_xml(xml: &str) -> Result<(), FiscalError> {
         let after_id = &xml[id_start + 8..]; // skip `Id="MDFe`
         if let Some(quote_end) = after_id.find('"') {
             let key = &after_id[..quote_end];
-            if key.len() != 44 || !key.chars().all(|c| c.is_ascii_digit()) {
+            if !is_valid_access_key_format(key) {
                 errors.push(format!(
                     "Chave de acesso inválida: esperado 44 dígitos, encontrado '{key}'"
                 ));
@@ -202,6 +203,13 @@ mod tests {
     fn empty_string_is_invalid() {
         assert!(validate_mdfe_xml("").is_err());
         assert!(!is_valid_xml(""));
+    }
+
+    #[test]
+    fn alphanumeric_access_key_is_accepted() {
+        let xml = "<infMDFe Id=\"MDFe35260112ABC34501DE35580010000000011000000010\"/>";
+        let msg = validate_mdfe_xml(xml).unwrap_err().to_string();
+        assert!(!msg.contains("Chave de acesso"), "{msg}");
     }
 
     #[test]

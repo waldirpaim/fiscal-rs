@@ -468,7 +468,8 @@ impl InvoiceBuilder<Draft> {
     /// Override the `vNFTot` value (PL_010 only).
     ///
     /// When set, this value is used instead of the auto-calculated
-    /// `vNF + vIBS + vCBS + vIS`.  Matches the PHP `tagTotal(vNFTot)` API.
+    /// `vNF`, plus IBS/CBS/IS when the emission year is 2027 or later.
+    /// Matches the PHP `tagTotal(vNFTot)` API.
     ///
     /// Only emitted when schema is [`PL010`](SchemaVersion::PL010) and
     /// `IBSCBSTot` is present.
@@ -1023,5 +1024,196 @@ mod tests {
             !xml.contains("<xJust>"),
             "Without contingency, <xJust> must NOT be present"
         );
+    }
+
+    // ── Reforma Tributária: posições do XSD PL_010 e CNPJ alfanumérico ──
+
+    /// NF-e (model 55) with every RTC group, issued on 15/01 of `year`.
+    fn rtc_builder(year: i32) -> InvoiceBuilder<Draft> {
+        use crate::tax_ibs_cbs::*;
+        use crate::tax_is::IsData;
+        use crate::types::{RecipientData, RetTribData, SchemaVersion};
+
+        let issuer = IssuerData::new(
+            "12ABC34501DE35",
+            "123456789012",
+            "Test Company",
+            TaxRegime::SimplesNacional,
+            "SP",
+            IbgeCode("3550308".to_string()),
+            "Sao Paulo",
+            "Av Paulista",
+            "1000",
+            "Bela Vista",
+            "01310100",
+        );
+        let ibs_cbs = IbsCbsData::new("000", "000001")
+            .g_ibs_cbs(
+                GIbsCbsData::new(
+                    "20.00",
+                    GIbsUfData::new("0.1000", "0.02"),
+                    GIbsMunData::new("0.0000", "0.00"),
+                    GCbsData::new("0.9000", "0.18"),
+                )
+                .v_ibs("0.02"),
+            )
+            .g_trib_regular(GTribRegularData::new(
+                "000", "000001", "0.1000", "0.02", "0.0000", "0.00", "0.9000", "0.18",
+            ))
+            .g_trib_compra_gov(GTribCompraGovData::new(
+                "0.1000", "0.02", "0.0000", "0.00", "0.9000", "0.18",
+            ));
+        let item = InvoiceItemData::new(
+            1,
+            "1",
+            "Product A",
+            "84715010",
+            "5102",
+            "UN",
+            2.0,
+            Cents(1000),
+            Cents(2000),
+            "102",
+            Rate(0),
+            Cents(0),
+            "99",
+            "99",
+        )
+        .ibs_cbs(ibs_cbs)
+        .is_data(
+            IsData::new("000", "000001", "0.10")
+                .v_bc_is("20.00")
+                .p_is("0.5000"),
+        );
+        let mut tot = IbsCbsTotData::new("20.00");
+        tot.g_ibs_v_ibs = Some("0.02".into());
+        tot.g_ibs_uf_v_ibs_uf = Some("0.02".into());
+        tot.g_cbs_v_cbs = Some("0.18".into());
+        let issued_at = chrono::NaiveDate::from_ymd_opt(year, 1, 15)
+            .and_then(|d| d.and_hms_opt(10, 30, 0))
+            .and_then(|d| d.and_local_timezone(br_offset()).single())
+            .expect("valid date");
+
+        InvoiceBuilder::new(issuer, SefazEnvironment::Homologation, InvoiceModel::Nfe)
+            .schema_version(SchemaVersion::PL010)
+            .series(1)
+            .invoice_number(1)
+            .issued_at(issued_at)
+            .recipient(RecipientData::new("98XYZ76500AB12", "Buyer").state_code("SP"))
+            .add_item(item)
+            .ret_trib(RetTribData::new().v_ret_pis(Cents(13)))
+            .is_tot(IsTotData::new("0.10"))
+            .ibs_cbs_tot(tot)
+            .payments(vec![PaymentData::new("01", Cents(2000))])
+    }
+
+    fn rtc_xml(year: i32) -> String {
+        rtc_builder(year).build().expect("build").xml().to_string()
+    }
+
+    #[test]
+    fn trib_regular_and_compra_gov_close_g_ibs_cbs() {
+        let xml = rtc_xml(2026);
+        assert!(xml.contains("</gCBS><gTribRegular><CSTReg>"));
+        assert!(xml.contains("</gTribRegular><gTribCompraGov>"));
+        assert!(xml.contains("</gTribCompraGov></gIBSCBS></IBSCBS>"));
+    }
+
+    #[test]
+    fn trib_regular_without_g_ibs_cbs_is_rejected() {
+        use crate::tax_ibs_cbs::{GTribCompraGovData, IbsCbsData};
+        let item = InvoiceItemData::new(
+            2,
+            "2",
+            "Product B",
+            "84715010",
+            "5102",
+            "UN",
+            1.0,
+            Cents(1000),
+            Cents(1000),
+            "102",
+            Rate(0),
+            Cents(0),
+            "99",
+            "99",
+        )
+        .ibs_cbs(
+            IbsCbsData::new("000", "000001")
+                .g_trib_compra_gov(GTribCompraGovData::new("0", "0", "0", "0", "0", "0")),
+        );
+        let result = rtc_builder(2026).add_item(item).build();
+        assert!(matches!(result, Err(FiscalError::InvalidTaxData(_))));
+    }
+
+    #[test]
+    fn total_groups_follow_the_xsd_order() {
+        let xml = rtc_xml(2026);
+        let order = [
+            "</ICMSTot>",
+            "<retTrib>",
+            "<ISTot>",
+            "<IBSCBSTot>",
+            "<vNFTot>",
+        ];
+        let at: Vec<usize> = order.iter().map(|t| xml.find(t).expect(t)).collect();
+        assert!(at.is_sorted(), "{at:?}");
+    }
+
+    #[test]
+    fn v_nf_tot_adds_ibs_cbs_is_only_from_2027() {
+        let xml = rtc_xml(2026);
+        assert!(xml.contains("<vItem>20.00</vItem>"), "{xml}");
+        assert!(xml.contains("<vNFTot>20.00</vNFTot>"), "{xml}");
+        // 20.00 + vIBS 0.02 + vCBS 0.18 + vIS 0.10
+        let xml = rtc_xml(2027);
+        assert!(xml.contains("<vItem>20.30</vItem>"), "{xml}");
+        assert!(xml.contains("<vNFTot>20.30</vNFTot>"), "{xml}");
+    }
+
+    #[test]
+    fn v_nf_tot_adds_the_informed_v_item() {
+        let item = InvoiceItemData::new(
+            2,
+            "2",
+            "Product B",
+            "84715010",
+            "5102",
+            "UN",
+            1.0,
+            Cents(1000),
+            Cents(1000),
+            "102",
+            Rate(0),
+            Cents(0),
+            "99",
+            "99",
+        )
+        .v_item(Cents(1100));
+        let built = rtc_builder(2026).add_item(item).build().expect("build");
+        let xml = built.xml();
+        // 20.00 computed + 11.00 informed
+        assert!(xml.contains("<vItem>11.00</vItem>"), "{xml}");
+        assert!(xml.contains("<vNFTot>31.00</vNFTot>"), "{xml}");
+    }
+
+    #[test]
+    fn alphanumeric_cnpj_keeps_its_letters() {
+        let built = rtc_builder(2026).build().expect("build");
+        assert!(built.xml().contains("<emit><CNPJ>12ABC34501DE35</CNPJ>"));
+        assert!(built.xml().contains("<dest><CNPJ>98XYZ76500AB12</CNPJ>"));
+        assert_eq!(&built.access_key()[6..20], "12ABC34501DE35");
+    }
+
+    #[test]
+    fn foreign_recipient_with_cnpj_shaped_id_stays_foreign() {
+        use crate::types::RecipientData;
+        let xml = rtc_builder(2026)
+            .recipient(RecipientData::new("98XYZ76500AB12", "Buyer").state_code("EX"))
+            .build()
+            .expect("build")
+            .xml()
+            .to_string();
+        assert!(xml.contains("<idEstrangeiro>98XYZ76500AB12</idEstrangeiro>"));
     }
 }

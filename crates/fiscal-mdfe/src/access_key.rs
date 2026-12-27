@@ -80,7 +80,12 @@ pub fn build_mdfe_access_key(
         cmdf = params.numeric_code,
     );
 
-    if base.len() != 43 || !base.bytes().all(|b| b.is_ascii_digit()) {
+    // Positions 7 to 18 hold the CNPJ, alphanumeric since NT 2025.001.
+    let valid = base
+        .bytes()
+        .enumerate()
+        .all(|(i, b)| b.is_ascii_digit() || ((6..18).contains(&i) && b.is_ascii_uppercase()));
+    if base.len() != 43 || !valid {
         return Err(FiscalError::XmlGeneration(format!(
             "MDF-e access key base must be 43 digits, got {} (\"{}\")",
             base.len(),
@@ -188,5 +193,20 @@ mod tests {
             numeric_code: "00000001",
         };
         assert!(build_mdfe_access_key(&params).is_err());
+    }
+
+    #[test]
+    fn accepts_alphanumeric_cnpj() {
+        let params = MdfeAccessKeyParams {
+            state_code: "43",
+            year_month: "2606".to_string(),
+            tax_id: "12ABC34501DE35",
+            series: 1,
+            number: 123,
+            emission_type: "1",
+            numeric_code: "00000001",
+        };
+        let ak = build_mdfe_access_key(&params).expect("alphanumeric CNPJ");
+        assert_eq!(&ak.as_str()[6..20], "12ABC34501DE35");
     }
 }

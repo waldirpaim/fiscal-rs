@@ -11,7 +11,7 @@
 //! | `tpAmb`       | integer | 1 (produção) or 2 (homologação)     |
 //! | `razaosocial` | string  | non-empty                           |
 //! | `siglaUF`     | string  | exactly 2 characters, valid UF      |
-//! | `cnpj`        | string  | 11 digits (CPF) or 14 digits (CNPJ) |
+//! | `cnpj`        | string  | CPF (11 digits) or CNPJ (14 chars) |
 //! | `schemes`     | string  | non-empty                           |
 //! | `versao`      | string  | non-empty                           |
 //!
@@ -42,6 +42,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::FiscalError;
+use crate::newtypes::is_valid_cnpj_format;
 
 /// Proxy configuration for SEFAZ communication.
 ///
@@ -109,7 +110,7 @@ pub struct FiscalConfig {
     pub razaosocial: String,
     /// Two-letter Brazilian state abbreviation (UF).
     pub sigla_uf: String,
-    /// CNPJ (14 digits) or CPF (11 digits).
+    /// CNPJ (14 characters, may have letters) or CPF (11 digits).
     pub cnpj: String,
     /// Schema version path (e.g. `"PL_009_V4"`).
     pub schemes: String,
@@ -135,7 +136,7 @@ pub struct FiscalConfig {
 /// 3. All required fields must be present and non-null.
 /// 4. `tpAmb` must be 1 or 2.
 /// 5. `siglaUF` must be exactly 2 characters.
-/// 6. `cnpj` must be 11 or 14 digits (CPF or CNPJ).
+/// 6. `cnpj` must be a CPF (11 digits) or a CNPJ (14 characters).
 ///
 /// # Errors
 ///
@@ -249,11 +250,10 @@ pub fn validate_config(json: &str) -> Result<FiscalConfig, FiscalError> {
     }
 
     if !cnpj.is_empty() {
-        let all_digits = cnpj.chars().all(|c| c.is_ascii_digit());
-        let valid_len = cnpj.len() == 11 || cnpj.len() == 14;
-        if !all_digits || !valid_len {
+        let is_cpf = cnpj.len() == 11 && cnpj.bytes().all(|b| b.is_ascii_digit());
+        if !is_cpf && !is_valid_cnpj_format(&cnpj) {
             errors.push(format!(
-                "[cnpj] Deve conter 11 (CPF) ou 14 (CNPJ) dígitos, recebido: \"{}\"",
+                "[cnpj] Deve ser um CPF (11 dígitos) ou um CNPJ (14 caracteres), recebido: \"{}\"",
                 cnpj
             ));
         }
@@ -480,6 +480,12 @@ mod tests {
         }"#;
         let config = validate_config(json).unwrap();
         assert_eq!(config.cnpj, "99999999999");
+    }
+
+    #[test]
+    fn config_with_alphanumeric_cnpj_is_valid() {
+        let json = minimal_config_json().replace("99999999999999", "12ABC34501DE35");
+        assert_eq!(validate_config(&json).unwrap().cnpj, "12ABC34501DE35");
     }
 
     #[test]
