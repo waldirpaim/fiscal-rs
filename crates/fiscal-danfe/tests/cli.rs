@@ -342,6 +342,10 @@ fn tipo2_prints_an_authorised_model_55_with_xml_qr() {
     ] {
         assert!(pdf.contains(cell), "campo ausente: {cell}");
     }
+    let alert = xml.replace("<cStat>100</cStat>", "<cStat>120</cStat>");
+    let alert = run(&["--tipo2", "--sem-compressao"], alert.as_bytes());
+    assert!(alert.status.success());
+    assert!(text(&alert.stdout).contains("Autorizado o uso da NF-e"));
     for invalid in [
         NFE.to_owned(),
         xml.replace("|3|1", "|3|2"),

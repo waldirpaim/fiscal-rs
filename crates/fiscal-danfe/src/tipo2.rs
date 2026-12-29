@@ -35,9 +35,13 @@ fn render(nfe: &Nfe, compress: bool, fixed_sheet: bool) -> Result<Vec<u8>, Danfe
     }
     let key = nfe.chave();
     let authorization = &nfe.proc_nfe;
-    if authorization.ch_nfe != key
+    if key.len() != 44
+        || !key
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b.is_ascii_uppercase())
+        || authorization.ch_nfe != key
         || authorization.tp_amb != nfe.ide.tp_amb
-        || !matches!(authorization.c_stat, 100 | 150)
+        || !matches!(authorization.c_stat, 100 | 120 | 150)
         || authorization.n_prot.trim().is_empty()
     {
         return Err(invalid(
@@ -159,6 +163,9 @@ fn render(nfe: &Nfe, compress: bool, fixed_sheet: bool) -> Result<Vec<u8>, Danfe
             true,
             "EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL".into(),
         ));
+    }
+    if authorization.c_stat == 120 && !authorization.x_motivo.trim().is_empty() {
+        footer.push((false, authorization.x_motivo.clone()));
     }
     footer.push((false, nfe.inf_adic.inf_ad_fisco.clone()));
     footer.push((false, nfe.inf_adic.inf_cpl.clone()));

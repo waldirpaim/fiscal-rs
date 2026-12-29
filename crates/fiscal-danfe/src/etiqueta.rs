@@ -38,7 +38,7 @@ pub fn render_etiqueta(nfe: &Nfe, compress: bool) -> Result<Vec<u8>, DanfeError>
     if auth.n_prot.trim().is_empty()
         || auth.ch_nfe != key
         || auth.tp_amb != nfe.ide.tp_amb
-        || !matches!(auth.c_stat, 100 | 150)
+        || !matches!(auth.c_stat, 100 | 120 | 150)
     {
         return Err(DanfeError::InvalidNfe(
             "a etiqueta exige protocolo de autorização correspondente à NF-e".into(),
