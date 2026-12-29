@@ -18,7 +18,10 @@ use std::process::ExitCode;
 
 use fiscal_danfe::model::{DateTime, TpEmis};
 use fiscal_danfe::options::PosCanhoto;
-use fiscal_danfe::{DanfeError, DanfeOptions, Evento, Nfe, render_evento, render_nfe};
+use fiscal_danfe::{
+    DanfeError, DanfeOptions, Evento, Nfe, render_etiqueta, render_evento, render_nfe,
+    render_tipo2, render_tipo2_100x150,
+};
 
 /// Maior XML aceito (o mesmo limite de 10 MiB do servidor).
 const MAX_XML_BYTES: u64 = 10 * 1024 * 1024;
@@ -38,6 +41,9 @@ cancelamento...): ARQUIVO é o `procEventoNFe`. Só valem então --saida, --sist
 
 Opções:
   --saida ARQUIVO          grava o PDF em ARQUIVO em vez da saída padrão
+  --tipo2-100x150          DANFE Tipo 2 em folhas de 100 × 150 mm com QR Code lateral
+  --tipo2                  DANFE Simplificado Tipo 2 autorizado em bobina de 100 mm
+  --etiqueta               DANFE Simplificado – Etiqueta para NF-e em bobina de 100 mm
   --evento ARQUIVO         imprime o evento (`procEventoNFe`) da nota lida
   --sistema TEXTO          texto do rodapé (até três partes separadas por `|`)
   --margem MM              as quatro margens, em mm (padrão: 3 na NF-e e 1 na NFC-e)
@@ -74,6 +80,9 @@ struct Protocolo {
 struct Args {
     entrada: Option<String>,
     evento: Option<String>,
+    etiqueta: bool,
+    tipo2: bool,
+    tipo2_fixed: bool,
     saida: Option<String>,
     sistema: Option<String>,
     margem: Option<f64>,
@@ -128,25 +137,33 @@ fn run(args: impl Iterator<Item = String>) -> Result<(), Falha> {
     })?;
     drop(xml);
 
-    let pdf = match &args.evento {
-        Some(path) => {
-            if args.protocolo.numero.is_some() || args.protocolo.data.is_some() {
-                return Err(Falha::uso("--protocolo-* não vale com --evento"));
+    let pdf = if args.tipo2_fixed {
+        render_tipo2_100x150(&nfe, !args.sem_compressao)
+    } else if args.tipo2 {
+        render_tipo2(&nfe, !args.sem_compressao)
+    } else if args.etiqueta {
+        render_etiqueta(&nfe, !args.sem_compressao)
+    } else {
+        match &args.evento {
+            Some(path) => {
+                if args.protocolo.numero.is_some() || args.protocolo.data.is_some() {
+                    return Err(Falha::uso("--protocolo-* não vale com --evento"));
+                }
+                let evento = read_file(path, "o evento")?;
+                let evento = Evento::from_xml_bytes(&evento)
+                    .map_err(|error| Falha::new(4, format!("evento: {error}")))?;
+                let options = DanfeOptions {
+                    sistema: args.sistema.clone().unwrap_or_default(),
+                    comprimir_pdf: !args.sem_compressao,
+                    ..DanfeOptions::default()
+                };
+                render_evento(nfe, evento, &options)
             }
-            let evento = read_file(path, "o evento")?;
-            let evento = Evento::from_xml_bytes(&evento)
-                .map_err(|error| Falha::new(4, format!("evento: {error}")))?;
-            let options = DanfeOptions {
-                sistema: args.sistema.clone().unwrap_or_default(),
-                comprimir_pdf: !args.sem_compressao,
-                ..DanfeOptions::default()
-            };
-            render_evento(nfe, evento, &options)
-        }
-        None => {
-            completar_protocolo(&mut nfe, &args.protocolo)?;
-            let options = options(&args, nfe.ide.modelo)?;
-            render_nfe(nfe, &options)
+            None => {
+                completar_protocolo(&mut nfe, &args.protocolo)?;
+                let options = options(&args, nfe.ide.modelo)?;
+                render_nfe(nfe, &options)
+            }
         }
     }
     .map_err(|error| Falha::new(5, error.to_string()))?;
@@ -177,6 +194,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Args>, Falha> 
         match arg.as_str() {
             "-h" | "--help" => return Ok(None),
             "--saida" => out.saida = Some(value("--saida")?),
+            "--tipo2-100x150" => out.tipo2_fixed = true,
+            "--tipo2" => out.tipo2 = true,
+            "--etiqueta" => out.etiqueta = true,
             "--evento" => out.evento = Some(value("--evento")?),
             "--sistema" => out.sistema = Some(value("--sistema")?),
             "--margem" => {
@@ -222,6 +242,33 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Args>, Falha> 
                 }
             }
         }
+    }
+    if [out.tipo2, out.tipo2_fixed, out.etiqueta]
+        .into_iter()
+        .filter(|selected| *selected)
+        .count()
+        > 1
+    {
+        return Err(Falha::uso("escolha apenas um leiaute de bobina"));
+    }
+    if (out.etiqueta || out.tipo2 || out.tipo2_fixed)
+        && (out.evento.is_some()
+            || out.cancelada
+            || out.largura_bobina.is_some()
+            || out.margem.is_some()
+            || out.logo.is_some()
+            || out.sistema.is_some()
+            || out.sem_canhoto
+            || out.nome_fantasia.is_some()
+            || out.protocolo.numero.is_some()
+            || out.protocolo.data.is_some()
+            || out.protocolo.status.is_some()
+            || out.protocolo.digest.is_some()
+            || out.protocolo.motivo.is_some())
+    {
+        return Err(Falha::uso(
+            "o leiaute da bobina é fixo e usa o protocolo do próprio XML",
+        ));
     }
     Ok(Some(out))
 }
