@@ -24,6 +24,9 @@ input and writes the PDF to the standard output or to `--saida`.
 ```text
 fiscal-danfe [options] [nota.xml] > danfe.pdf
 fiscal-danfe --evento procEventoNFe.xml [options] nota.xml > evento.pdf
+fiscal-danfe --etiqueta nota.xml > etiqueta-100mm.pdf
+fiscal-danfe --tipo2 nota.xml > danfe-tipo2-100mm.pdf
+fiscal-danfe --tipo2-100x150 nota.xml > danfe-tipo2-100x150.pdf
 fiscal-danfe --help
 ```
 
@@ -34,6 +37,19 @@ lacks one — an offline NFC-e saved before transmission — and then treats the
 emission, so the DANFE is not stamped "pending authorisation". Exit codes: 0 success, 2 usage,
 3 input (file, logo, 10 MiB limit), 4 invalid XML, 5 rendering or output; messages go to the
 standard error and never repeat the XML.
+
+The optional `--etiqueta` layout prints an authorised NF-e (model 55) on a 100 mm
+roll at actual size, including the product list and commercial quantities. It uses
+the protocol embedded in the XML and supports normal
+or SVC issuance with a numeric access key. Homologation labels are marked
+`SEM VALOR FISCAL`.
+
+`--tipo2` prints a model 55 with `tpImp=6`, a normal authorisation protocol and
+the consultation URL and QR Code from the XML. The output is 100 mm wide and
+intended for printing at actual size. `--tipo2-100x150` uses fixed sheets with
+the QR Code beside the consumer and authorisation details. Long item lists
+continue on numbered sheets with the same key and QR Code. The totals appear on
+the last sheet.
 
 ## License
 

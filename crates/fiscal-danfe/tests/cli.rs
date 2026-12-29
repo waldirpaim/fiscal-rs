@@ -269,3 +269,162 @@ fn event_errors_use_their_own_codes() {
     assert_eq!(out.status.code(), Some(4));
     assert!(String::from_utf8_lossy(&out.stderr).starts_with("fiscal-danfe: evento: "));
 }
+
+#[test]
+fn etiqueta_uses_100_mm_and_marks_homologation() {
+    let xml = NFE
+        .replace("<tpAmb>1</tpAmb>", "<tpAmb>2</tpAmb>")
+        .replace("<qCom>3.0000</qCom>", "<qCom>3.1250</qCom>");
+    let out = run(&["--etiqueta", "--sem-compressao"], xml.as_bytes());
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let pdf = text(&out.stdout);
+    assert!(pdf.contains("/Count 1"));
+    // 100 mm = 283.46 pt.
+    assert!(pdf.contains("/MediaBox [0 0 283.46"));
+    assert!(pdf.contains("DANFE Simplificado"));
+    assert!(pdf.contains("135260000012345"));
+    assert!(pdf.contains("PRODUTOS"));
+    assert!(pdf.contains("QUANTIDADE"));
+    assert!(pdf.contains("10 CX"));
+    assert!(pdf.contains("3,125 UN"));
+    assert!(pdf.contains("1 UN"));
+    assert!(pdf.contains("UNIT. R$ 45,50    TOTAL DO ITEM R$ 455,00"));
+    assert!(pdf.contains("SEM VALOR FISCAL"));
+}
+
+#[test]
+fn etiqueta_requires_a_model_55_with_its_own_authorisation() {
+    let bare = without_protocol(NFE);
+    let mismatch = NFE.replace("135260000012345", "");
+    let alpha = NFE.replace(
+        "35260711222333000181550010000012341123456780",
+        "352607AB222333000181550010000012341123456780",
+    );
+    for xml in [bare.as_str(), &mismatch, &alpha, NFCE] {
+        let out = run(&["--etiqueta"], xml.as_bytes());
+        assert!(!out.status.success());
+        assert!(out.stdout.is_empty());
+    }
+}
+
+#[test]
+fn tipo2_prints_an_authorised_model_55_with_xml_qr() {
+    let key = "35260711222333000181550010000012341123456780";
+    let supplemental = format!(
+        "<infNFeSupl><qrCode>https://example.test/consulta?p={key}|3|1</qrCode><urlChave>https://example.test/consulta</urlChave></infNFeSupl>"
+    );
+    let xml = NFE
+        .replace("<tpImp>1</tpImp>", "<tpImp>6</tpImp>")
+        .replace("</NFe>", &format!("{supplemental}</NFe>"));
+    let out = run(&["--tipo2", "--sem-compressao"], xml.as_bytes());
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let pdf = text(&out.stdout);
+    assert!(pdf.contains("/MediaBox [0 0 283.46"));
+    assert!(pdf.contains("DANFE Simplificado Tipo 2"));
+    assert!(pdf.contains("135260000012345"));
+    for cell in [
+        "DESCRI",
+        "QTDE.",
+        "V. UNIT.",
+        "V. TOTAL",
+        "(10) Tj",
+        "(CX) Tj",
+        "(45,50) Tj",
+        "Troco",
+    ] {
+        assert!(pdf.contains(cell), "campo ausente: {cell}");
+    }
+    for invalid in [
+        NFE.to_owned(),
+        xml.replace("|3|1", "|3|2"),
+        xml.replace(&supplemental, ""),
+    ] {
+        let rejected = run(&["--tipo2"], invalid.as_bytes());
+        assert!(!rejected.status.success() && rejected.stdout.is_empty());
+    }
+}
+
+#[test]
+fn tipo2_fixed_sheets_repeat_the_key_and_paginate_whole_items() {
+    let key = "35260711222333000181550010000012341123456780";
+    let supplemental = format!(
+        "<infNFeSupl><qrCode>https://example.test/consulta?p={key}|3|1</qrCode><urlChave>https://example.test/consulta</urlChave></infNFeSupl>"
+    );
+    let xml = NFE
+        .replace("<tpImp>1</tpImp>", "<tpImp>6</tpImp>")
+        .replace("</NFe>", &format!("{supplemental}</NFe>"));
+    let start = xml.find("<det nItem=\"1\">").unwrap();
+    let end = xml.rfind("</det>").unwrap() + "</det>".len();
+    let item_end = xml[start..].find("</det>").unwrap() + "</det>".len();
+    let example = &xml[start..start + item_end];
+    let items: String = (1..=18)
+        .map(|index| {
+            example
+                .replace("nItem=\"1\"", &format!("nItem=\"{index}\""))
+                .replace(
+                    "<cProd>0001</cProd>",
+                    &format!("<cProd>X{index:02}</cProd>"),
+                )
+        })
+        .collect();
+    let long = format!("{}{items}{}", &xml[..start], &xml[end..]);
+    let normal = run(&["--tipo2-100x150", "--sem-compressao"], xml.as_bytes());
+    assert!(
+        normal.status.success(),
+        "{}",
+        String::from_utf8_lossy(&normal.stderr)
+    );
+    let compact = text(&normal.stdout);
+    let dimensions: Vec<f64> = compact
+        .split_once("/MediaBox [0 0 ")
+        .unwrap()
+        .1
+        .split_once(']')
+        .unwrap()
+        .0
+        .split_whitespace()
+        .map(|part| part.parse().unwrap())
+        .collect();
+    assert!((dimensions[0] * 25.4 / 72.0 - 100.0).abs() < 0.01);
+    assert!((dimensions[1] * 25.4 / 72.0 - 150.0).abs() < 0.01);
+    assert!(compact.contains("/Count 1"));
+
+    let continued = run(&["--tipo2-100x150", "--sem-compressao"], long.as_bytes());
+    assert!(
+        continued.status.success(),
+        "{}",
+        String::from_utf8_lossy(&continued.stderr)
+    );
+    let pdf = text(&continued.stdout);
+    let pages: usize = pdf
+        .split("/Count ")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .next()
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(pages > 1);
+    assert_eq!(
+        pdf.matches("3526 0711 2223 3300 0181 5500 1000 0012 3411 2345 6780")
+            .count(),
+        pages
+    );
+    assert_eq!(pdf.matches("VALOR A PAGAR").count(), 1);
+    for i in 1..=pages {
+        assert!(pdf.contains(&format!("({i}/{pages}) Tj")));
+    }
+    for index in 1..=18 {
+        assert_eq!(pdf.matches(&format!("(X{index:02}) Tj")).count(), 1);
+    }
+}
